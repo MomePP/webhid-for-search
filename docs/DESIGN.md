@@ -127,7 +127,9 @@ MV3, classic scripts, no build step, no dependencies.
   `HIDConnectionEvent` and `navigator.hid` in secure contexts when
   `navigator.hid` is absent. The bridge connection is opened lazily on first
   use of the API, so a page that never touches WebHID costs one parsed
-  script and nothing more.
+  script and nothing more. A `connect`/`disconnect` listener or `onconnect`/
+  `ondisconnect` handler counts as use: it sends `watch`, which registers the
+  frame and starts the host so the page hears plugs and unplugs.
 - `bridge.js` checks `navigator.userActivation.isActive` for
   `requestDevice` (`SecurityError` otherwise), shows the chooser in a closed
   shadow root, accepts only `isTrusted` input. Cancel, Escape or a click

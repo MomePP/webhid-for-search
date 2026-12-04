@@ -321,6 +321,11 @@ function topLevelOrigin(sender) {
 }
 
 const operations = {
+  async watch() {
+    await loaded;
+    await ensureHost();
+  },
+
   async getDevices(frame) {
     await loaded;
     try {

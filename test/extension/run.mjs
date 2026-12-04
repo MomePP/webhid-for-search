@@ -200,13 +200,24 @@ log("unplug -> disconnect (opened=false in every frame); replug -> connect; reme
 assert.equal(leaked.length, 0, "a granted origin embedded under another site hears nothing");
 log("frames not same-origin with the top-level page get SecurityError and no events");
 
+const byListener = makeFrame(worker);
+const byHandler = makeFrame(worker);
+const heardByListener = nextEvent(byListener.navigator.hid, "connect");
+const heardByHandler = new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error("no onconnect")), 2000);
+  byHandler.navigator.hid.onconnect = (e) => { clearTimeout(timer); resolve(e); };
+});
+await sleep(50);
 let viaAttr = null;
 hid.ondisconnect = (e) => (viaAttr = e);
 worker.natives[0].postMessage({ id: 9005, op: "__unplug", device: "100016009" });
 for (let i = 0; i < 50 && !viaAttr; i++) await sleep(10);
 assert.ok(viaAttr, "ondisconnect fires");
 worker.natives[0].postMessage({ id: 9006, op: "__plug", device: "100016009" });
+assert.equal((await heardByListener).device.productName, "GoGo Board 7");
+assert.equal((await heardByHandler).device.productName, "GoGo Board 7");
 await sleep(50);
+log("a page that only listens for connect, by listener or by onconnect, hears the replug");
 
 const [bare] = await pick(frame, GOGO, "Serial-less");
 assert.equal((await worker.popup({ type: "grants" }))[0].devices.find((d) => d.name === "Serial-less Board").remembered, false);
@@ -289,7 +300,7 @@ await nextEvent(reloadedDevice, "inputreport");
 await reloadedDevice.close();
 log("a frame torn down during open() holds nothing; the next page opens and gets input");
 
-for (const f of [frame, second, other, reloaded]) f.ports.forEach((p) => p.disconnect());
+for (const f of [frame, second, other, reloaded, byListener, byHandler]) f.ports.forEach((p) => p.disconnect());
 await sleep(200);
 const last = worker.natives.at(-1);
 assert.equal(last.exitCode, 0, "host exits cleanly once the last frame is gone");
