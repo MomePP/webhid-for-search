@@ -14,7 +14,7 @@ if CommandLine.arguments.count > 1, ["--register", "--unregister"].contains(Comm
     let home = String(cString: dir)
     do {
         if CommandLine.arguments[1] == "--register" {
-            guard let hostPath = Registration.invocationPath(
+            guard let hostPath = Registration.invocationPathKeepingSymlinks(
                 argv0: CommandLine.arguments[0],
                 cwd: FileManager.default.currentDirectoryPath,
                 searchPath: ProcessInfo.processInfo.environment["PATH"] ?? "")
