@@ -63,7 +63,7 @@ export function makeWorker(hostPath, { timeScale = 1, session = {} } = {}) {
   const natives = [];
   const chrome = {
     runtime: {
-      id: "ext", lastError: undefined,
+      id: "ext", lastError: undefined, getURL: (path) => `chrome-extension://ext/${path}`,
       onConnect: { addListener: (f) => listeners.connect.push(f) },
       onMessage: { addListener: (f) => listeners.message.push(f) },
       connectNative: () => { const p = nativePort(hostPath, chrome); natives.push(p); return p; },
@@ -74,7 +74,7 @@ export function makeWorker(hostPath, { timeScale = 1, session = {} } = {}) {
   vm.runInContext(read("background.js"), ctx, { filename: "background.js" });
   return {
     store, natives, listeners,
-    popup: (message) => new Promise((resolve) => listeners.message.forEach((f) => f(message, { id: "ext" }, resolve))),
+    popup: (message) => new Promise((resolve) => listeners.message.forEach((f) => f(message, { id: "ext", url: "chrome-extension://ext/popup.html" }, resolve))),
     stop: () => natives.forEach((p) => p.child.kill()),
   };
 }

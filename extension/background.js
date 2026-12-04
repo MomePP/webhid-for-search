@@ -446,7 +446,7 @@ async function onFrameMessage(frame, message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.id !== chrome.runtime.id) return;
+  if (sender.id !== chrome.runtime.id || sender.tab || sender.url !== chrome.runtime.getURL("popup.html")) return;
   if (message?.type === "grants") {
     loaded.then(() => respond(listGrants()));
     return true;
