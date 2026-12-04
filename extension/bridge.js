@@ -244,10 +244,10 @@
       const root = this.#host.attachShadow({ mode: "closed" });
       root.append(h("style", {}, css), backdrop);
       document.documentElement.append(this.#host);
-      this.#undoPageTampering();
       this.#guard.observe(this.#host, { attributes: true });
       this.#guard.observe(document, { childList: true, subtree: true });
       window.addEventListener("keydown", this.#onKey, true);
+      this.#undoPageTampering();
 
       this.update(devices);
       dialog.focus();
@@ -267,6 +267,7 @@
     #raise() {
       if (this.#host.matches(":popover-open")) this.#host.hidePopover();
       this.#host.showPopover();
+      if (!this.#host.matches(":popover-open")) return this.finish([]);
       this.#shownAt = performance.now();
     }
 

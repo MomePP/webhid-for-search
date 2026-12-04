@@ -115,6 +115,13 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("the chooser ignores clicks for 500 ms after it appears or is raised again");
 
+const hostile = makeFrame(worker);
+hostile.window.addEventListener("beforetoggle", (event) => event.newState === "open" && event.preventDefault(), true);
+hostile.gesture();
+assert.deepEqual(await hostile.navigator.hid.requestDevice({ filters: GOGO }), [], "a page that cancels the chooser's popover gets no chooser and no devices");
+assert.equal(hostile.chooser(), undefined);
+log("a chooser whose popover cannot open closes instead of showing unprotected");
+
 const [device] = await pick(frame, GOGO, "GoGo Board 7");
 assert.ok(device instanceof frame.window.HIDDevice);
 assert.equal(device.vendorId, 0x461);
@@ -345,7 +352,7 @@ await nextEvent(reloadedDevice, "inputreport");
 await reloadedDevice.close();
 log("a frame torn down during open() holds nothing; the next page opens and gets input");
 
-for (const f of [frame, second, other, reloaded, byListener, byHandler]) f.ports.forEach((p) => p.disconnect());
+for (const f of [frame, second, other, reloaded, byListener, byHandler, hostile]) f.ports.forEach((p) => p.disconnect());
 await sleep(200);
 const last = worker.natives.at(-1);
 assert.equal(last.exitCode, 0, "host exits cleanly once the last frame is gone");
