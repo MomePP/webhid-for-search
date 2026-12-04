@@ -136,7 +136,23 @@ MV3, classic scripts, no build step, no dependencies.
 - `bridge.js` checks `navigator.userActivation.isActive` for
   `requestDevice` (`SecurityError` otherwise), shows the chooser in a closed
   shadow root, accepts only `isTrusted` input. Cancel, Escape or a click
-  outside resolves `[]`, as the spec and Chrome do.
+  outside resolves `[]`, as the spec and Chrome do. The chooser runs inside
+  the page, which can draw over it or restyle it, so the bridge hardens it:
+  - the chooser's host element is a `popover="manual"` shown with
+    `showPopover()`, so it sits in the top layer above any `z-index`. A
+    `MutationObserver` puts back its inline `!important` style and strips
+    attributes the page adds. If the page hides it or opens its own popover,
+    the bridge shows the chooser on top again. If the page removes it, the
+    chooser resolves `[]`;
+  - clicks on the chooser's controls (and Enter or Space, which arrive as
+    clicks) are ignored for 500 ms after it appears or is raised again;
+  - after a chooser closes, `requestDevice` throws `SecurityError` until a
+    trusted `pointerdown` or `keydown` (not Escape, not a key repeat) happens
+    on the page. Clicks inside the chooser give the page activation too, and
+    without this the page could reopen the chooser after every Cancel.
+
+  An extension-owned window would be the stronger fix, but Search's
+  one-window model makes that uncertain.
 - `background.js`:
   - connects to the host on the first frame that uses WebHID and
     disconnects 30 s after the last such frame goes;

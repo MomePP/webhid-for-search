@@ -123,9 +123,22 @@
 
   let choosing = false;
   let chooser = null;
+  // A click in the last chooser also gave the page activation, so another chooser needs a gesture of its own.
+  let gesturedSinceChooser = true;
+
+  for (const type of ["pointerdown", "keydown"]) {
+    window.addEventListener(
+      type,
+      (event) => {
+        if (event.isTrusted && !choosing && !event.repeat && event.key !== "Escape") gesturedSinceChooser = true;
+      },
+      true,
+    );
+  }
+  window.addEventListener("toggle", (event) => chooser?.coverChanged(event), true);
 
   async function requestDevice(filters, exclusionFilters) {
-    if (!navigator.userActivation?.isActive) {
+    if (!navigator.userActivation?.isActive || !gesturedSinceChooser) {
       throw new RemoteError("SecurityError", "Must be handling a user gesture to show a permission request.");
     }
     if (choosing) throw new RemoteError("InvalidStateError", "A device chooser is already open.");
@@ -140,6 +153,7 @@
       }
       return await call("grant", { devices: picked });
     } finally {
+      if (chooser) gesturedSinceChooser = false;
       chooser = null;
       choosing = false;
     }
@@ -185,6 +199,10 @@
 
   const hex4 = (number) => number.toString(16).padStart(4, "0");
 
+  const HOST_STYLE = "all: initial !important; position: fixed !important; inset: 0 !important; display: block !important;";
+  // A click that lands just as the chooser appears may have been aimed at what the page showed there before.
+  const GUARD_MS = 500;
+
   class Chooser {
     #selected = new Set();
     #devices;
@@ -193,6 +211,8 @@
     #connect = h("button", { class: "primary", disabled: "" }, "Connect");
     #host = h("div");
     #previousFocus = document.activeElement;
+    #shownAt = 0;
+    #guard = new MutationObserver(() => this.#reassert());
     #onKey = (event) => {
       if (event.isTrusted && event.key === "Escape") {
         event.preventDefault();
@@ -218,19 +238,48 @@
       backdrop.addEventListener("mousedown", (event) => {
         if (event.isTrusted && event.target === backdrop) this.finish([]);
       });
-      cancel.addEventListener("click", (event) => event.isTrusted && this.finish([]));
+      cancel.addEventListener("click", (event) => this.#accepts(event) && this.finish([]));
       this.#connect.addEventListener("click", (event) => {
-        if (event.isTrusted && this.#selected.size > 0) this.finish([...this.#selected]);
+        if (this.#accepts(event) && this.#selected.size > 0) this.finish([...this.#selected]);
       });
 
-      this.#host.style.cssText = "all: initial; position: fixed; inset: 0; z-index: 2147483647;";
       const root = this.#host.attachShadow({ mode: "closed" });
       root.append(h("style", {}, css), backdrop);
       document.documentElement.append(this.#host);
+      this.#reassert();
+      this.#guard.observe(this.#host, { attributes: true });
+      this.#guard.observe(document, { childList: true, subtree: true });
       window.addEventListener("keydown", this.#onKey, true);
 
       this.update(devices);
       dialog.focus();
+    }
+
+    /** The host lives in the page's DOM, so the page can restyle, hide or move it: undo that and stay in the top layer. */
+    #reassert() {
+      if (!this.#host.isConnected) return this.finish([]);
+      for (const name of this.#host.getAttributeNames()) {
+        if (name !== "style" && name !== "popover") this.#host.removeAttribute(name);
+      }
+      this.#host.setAttribute("popover", "manual");
+      this.#host.style.cssText = HOST_STYLE;
+      if (!this.#host.matches(":popover-open")) this.#raise();
+      this.#guard.takeRecords();
+    }
+
+    #raise() {
+      if (this.#host.matches(":popover-open")) this.#host.hidePopover();
+      this.#host.showPopover();
+      this.#shownAt = performance.now();
+    }
+
+    /** The page hid the chooser or put something in the top layer over it: show the chooser on top again. */
+    coverChanged(event) {
+      if (event.target === this.#host ? event.newState === "closed" : event.newState === "open") this.#raise();
+    }
+
+    #accepts(event) {
+      return event.isTrusted && performance.now() - this.#shownAt >= GUARD_MS;
     }
 
     update(devices) {
@@ -243,7 +292,10 @@
           const checkbox = h("input", { type: "checkbox" });
           checkbox.checked = this.#selected.has(device.id);
           checkbox.addEventListener("change", (event) => {
-            if (!event.isTrusted) return;
+            if (!this.#accepts(event)) {
+              checkbox.checked = this.#selected.has(device.id);
+              return;
+            }
             if (checkbox.checked) this.#selected.add(device.id);
             else this.#selected.delete(device.id);
             this.#refresh();
@@ -266,6 +318,7 @@
     }
 
     finish(ids) {
+      this.#guard.disconnect();
       window.removeEventListener("keydown", this.#onKey, true);
       this.#host.remove();
       this.#previousFocus?.focus?.();
