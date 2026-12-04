@@ -207,8 +207,9 @@ Release asset `webhid-for-search-<version>.zip`: `webhid-for-search-host`
   `uninstall delete:`: it runs as root, and on upgrade it would remove the
   extension before the `artifact` stanza moves it back.
 
-There is no quarantine step. Search starts the quarantined, ad-hoc signed
-host without it.
+`postflight_steps` first removes the quarantine flag from the host:
+macOS kills the quarantined, ad-hoc signed binary when Homebrew's sandbox
+runs `--register`. Search itself starts it fine with or without the flag.
 
 The user loads the folder once in Search › Settings › Extensions › Load
 Unpacked. After an upgrade, Reload there picks up the new extension.

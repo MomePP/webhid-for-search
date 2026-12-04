@@ -40,7 +40,7 @@ The toolbar button lists every site you have given access to and lets you take i
 - A device with a serial number is remembered, so the site finds it again without asking. One without a serial is remembered only until you unplug it.
 - If another program has the device open exclusively, opening it from a page fails with a network error until that program lets go.
 - The chooser is drawn inside the page (inside the iframe, for a site that asks from one), not as a macOS window. There is no "device in use" indicator.
-- The helper is signed ad hoc, not notarized. Search starts it fine even with the quarantine flag set.
+- The helper is signed ad hoc, not notarized. The cask clears its quarantine flag so Homebrew can run `--register`.
 - macOS only. Search's own extension support needs macOS 15.4 or later.
 
 ## Development
