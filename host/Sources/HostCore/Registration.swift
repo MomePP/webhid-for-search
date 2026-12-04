@@ -22,7 +22,13 @@ public enum Registration {
     }
 
     public static func manifestPath(home: String) -> String {
-        home + "/Library/Application Support/Google/Chrome/NativeMessagingHosts/\(hostName).json"
+        chromiumFolder(home: home) + "/NativeMessagingHosts/\(hostName).json"
+    }
+
+    /// Search reads `Chromium/NativeMessagingHosts` as well as Chrome's folder. Homebrew's cask sandbox cannot
+    /// create `Google/Chrome`, and this leaves Chrome's own folder untouched.
+    static func chromiumFolder(home: String) -> String {
+        home + "/Library/Application Support/Chromium"
     }
 
     /// Search's id for an unpacked extension: SHA-256 of the folder's real path, first 16 bytes, each byte as
@@ -69,12 +75,15 @@ public enum Registration {
         return (path, id)
     }
 
-    /// Removes the manifest. Returns whether there was one.
+    /// Removes the manifest, then `NativeMessagingHosts` and `Chromium` if each is left empty.
+    /// Returns whether there was a manifest.
     @discardableResult
     public static func unregister(home: String) throws -> Bool {
         let path = manifestPath(home: home)
         guard FileManager.default.fileExists(atPath: path) else { return false }
         try FileManager.default.removeItem(atPath: path)
+        let hosts = (path as NSString).deletingLastPathComponent
+        if rmdir(hosts) == 0 { rmdir(chromiumFolder(home: home)) }
         return true
     }
 

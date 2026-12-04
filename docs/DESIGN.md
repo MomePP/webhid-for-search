@@ -191,16 +191,19 @@ Release asset `webhid-for-search-<version>.zip`: `webhid-for-search-host`
   as `a`+n) and ignores the manifest `key`;
 - `postflight_steps`: run `webhid-for-search-host --register`. The host
   computes the id from the real path of that folder and writes
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.momepp.webhid_for_search.json`
+  `~/Library/Application Support/Chromium/NativeMessagingHosts/dev.momepp.webhid_for_search.json`
   with `allowed_origins: ["chrome-extension://<id>/"]` and `path` = the
   path it was invoked by, made absolute without resolving symlinks
   (`$(brew --prefix)/bin/webhid-for-search-host`, so upgrades keep
-  working). The host does this itself because a cask's declarative steps
-  cannot compute the id, and Homebrew 7 deprecates Ruby `postflight`;
+  working). Search reads that Chromium folder as well as Chrome's. Homebrew's
+  cask sandbox cannot create `Google/Chrome` (macOS refuses with EPERM), and
+  this keeps Chrome's own folder untouched. The host does this itself because
+  a cask's declarative steps cannot compute the id, and Homebrew 7 deprecates
+  Ruby `postflight`;
 - `uninstall_preflight_steps`: run `webhid-for-search-host --unregister`,
-  which deletes that JSON;
-- `uninstall rmdir:` the now-empty `WebHID for Search` folder and the
-  `Google/Chrome/NativeMessagingHosts` folders when empty. Not
+  which deletes that JSON, then `Chromium/NativeMessagingHosts` and
+  `Chromium` if each is empty;
+- `uninstall rmdir:` only the now-empty `WebHID for Search` folder. Not
   `uninstall delete:`: it runs as root, and on upgrade it would remove the
   extension before the `artifact` stanza moves it back.
 
