@@ -55,9 +55,9 @@ function nativePort(hostPath, chrome) {
   return port;
 }
 
-export function makeWorker(hostPath, { timeScale = 1, session = {} } = {}) {
+export function makeWorker(hostPath, { timeScale = 1, session = {}, local = {} } = {}) {
   const listeners = { connect: [], message: [] };
-  const store = { local: {}, session: structuredClone(session) };
+  const store = { local: structuredClone(local), session: structuredClone(session) };
   const area = (o) => ({
     get: async (k) => (k in o ? { [k]: structuredClone(o[k]) } : {}),
     set: async (v) => { Object.assign(o, structuredClone(v)); },

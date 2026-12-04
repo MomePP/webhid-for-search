@@ -397,6 +397,19 @@ w8.stop();
 ungranted.stop();
 log("a device the restarted worker cannot reopen gets disconnect and opened=false");
 
+const w9 = makeWorker(FAKE, { timeScale: 1000 });
+const page9 = makeFrame(w9);
+const [remembered] = await pick(page9, GOGO, "GoGo Board 7");
+assert.equal(Object.keys(w9.store.local.grants ?? {}).length, 1);
+const restarted = makeWorker(FAKE, { timeScale: 1000, local: w9.store.local });
+page9.workerStopped(restarted);
+await sleep(100);
+await remembered.forget();
+assert.equal((await restarted.popup({ type: "grants" })).length, 0, "forget removed the remembered grant");
+w9.stop();
+restarted.stop();
+log("forget() on a freshly restarted worker still removes the remembered grant");
+
 const lonely = makeWorker("/nonexistent/webhid-for-search-host");
 const f = makeFrame(lonely);
 assert.deepEqual(await f.navigator.hid.getDevices(), []);

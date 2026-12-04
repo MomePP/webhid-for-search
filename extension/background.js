@@ -383,6 +383,7 @@ const operations = {
 
   async forget(frame, { device }) {
     await loaded;
+    await ensureHost().catch(() => {});
     const info = devices.get(device) ?? departed.get(device);
     const grant = info && (grants.get(frame.origin) ?? []).find((candidate) => grantCovers(candidate, info));
     if (grant) await revoke(frame.origin, grantKey(grant));
