@@ -1,0 +1,162 @@
+# Design
+
+WebHID (`navigator.hid`) for the [Search](https://github.com/driceroland/Search)
+browser, which runs on WebKit and has no WebHID. A Chrome MV3 extension
+supplies the page API; a small Swift native messaging host does the device
+I/O with IOKit. A Homebrew cask installs and removes both.
+
+First target: `code-coach.gogoboard.org` (GoGo Board 7). It uses
+`getDevices`, `requestDevice` with `vendorId`/`productId`/`usagePage`
+filters, `connect`/`disconnect` events, `collections[].usagePage`, `open`,
+`close`, `opened`, `productName`, `vendorId`, `productId`,
+`sendReport(0, data)` and `inputreport`. The rest of the WebHID API is
+implemented too.
+
+## Pieces and who owns which state
+
+```
+page (MAIN world)          extension/page.js
+  navigator.hid, HIDDevice, events, HIDDevice identity per page
+      │ MessagePort (handed over once through window.postMessage)
+bridge (ISOLATED world)    extension/bridge.js
+  user-activation check, device chooser overlay, relay
+      │ chrome.runtime port, one per frame
+worker (service worker)    extension/background.js
+  permissions per origin, filter matching, open counts, input routing
+      │ chrome.runtime.connectNative("dev.momepp.webhid_for_search")
+host (Swift)               host/  → webhid-for-search-host
+  enumeration, report descriptor parsing, protected-report policy, I/O
+      │ IOHIDManager / IOHIDDevice
+device
+```
+
+| State | Owner |
+|---|---|
+| Which devices exist, open IOHIDDevice handles, descriptor-derived collections, protected report ids | host |
+| Which origin may use which device, which frame opened which device | worker |
+| `HIDDevice` objects (one per device id per page), `opened` flag seen by the page | page |
+| Chooser UI and the user's pick | bridge |
+
+The page never reaches the worker except through the bridge, and never
+reaches the host except through the worker. The worker takes the origin from
+`port.sender` (never from a message). A grant only comes from a trusted click
+in the bridge's chooser.
+
+## Host protocol
+
+Chrome native messaging framing: 4-byte little-endian length, then UTF-8
+JSON. Binary report data is base64 (`data`). Search starts the host with one
+argument, the caller origin `chrome-extension://<id>/`; stderr goes to
+`/dev/null`. The host exits when stdin closes.
+
+Requests (worker → host) carry an integer `id`; each gets exactly one reply.
+
+| op | fields | reply |
+|---|---|---|
+| `list` | | `{id, ok: true, devices: DeviceInfo[]}` |
+| `open` | `device` | `{id, ok: true}` |
+| `close` | `device` | `{id, ok: true}` |
+| `send` | `device`, `type`: `"output"` or `"feature"`, `reportId`, `data` | `{id, ok: true}` |
+| `receive` | `device`, `reportId` (feature report) | `{id, ok: true, data}`; `data` starts with the report id byte, `0` included, as Chrome returns it |
+
+Failure: `{id, ok: false, error: {name, message}}`, `name` a DOMException
+name: `NotFoundError` (no such device), `InvalidStateError` (not open),
+`NotAllowedError` (protected report, or macOS refused: Input Monitoring),
+`NetworkError` (I/O failed).
+
+Events (host → worker), no `id`:
+
+| event | fields |
+|---|---|
+| `added` | `device: DeviceInfo` |
+| `removed` | `device` (id) |
+| `input` | `device`, `reportId`, `data` (without the report id byte) |
+
+`DeviceInfo`:
+
+```
+{ id: string,            // IORegistry entry id, hex; stable for one attachment
+  vendorId, productId: number,
+  productName: string,
+  serialNumber: string,  // "" when none; used for remembered grants only, never given to pages
+  collections: HIDCollectionInfo[] }   // WebHID spec shape, protected reports removed
+```
+
+`HIDCollectionInfo` and `HIDReportItem` follow the WebHID spec
+(https://wicg.github.io/webhid/) field for field, parsed from the device's
+report descriptor (`kIOHIDReportDescriptorKey`).
+
+### Protected reports
+
+As Chromium does: collections with usage page FIDO (`0xF1D0`), and Generic
+Desktop (`0x01`) usages Pointer `0x01`, Mouse `0x02`, Keyboard `0x06`, Keypad
+`0x07`, System Control `0x80` are protected. Their reports are removed from
+`collections`; their report ids are refused for `send`/`receive` and dropped
+from `input`. A device left with no unprotected report is not listed. This
+also means a keyboard interface is never opened, so macOS never asks for
+Input Monitoring for it.
+
+### Report bytes on macOS
+
+- Input callback: when the descriptor uses report ids, byte 0 of the
+  callback buffer is the id; strip it. Otherwise `reportId` is 0.
+- `send`: `IOHIDDeviceSetReport(type, reportId, bytes)` with
+  `bytes = reportId != 0 ? [reportId] + data : data`.
+- `receive`: buffer of max feature size + 1. Report id 0: read into
+  `buf + 1`, `buf[0] = 0`. Otherwise read into `buf` (id included). Return
+  the bytes read, id byte first.
+
+## Extension
+
+MV3, classic scripts, no build step, no dependencies.
+
+- `manifest.json`: `background.service_worker`, permissions `nativeMessaging`
+  and `storage`; content scripts at `document_start`, `all_frames`, matching
+  `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`: `bridge.js`
+  (ISOLATED) and `page.js` (`"world": "MAIN"`). Search supports `MAIN` world
+  content scripts (its own passkey patch uses one).
+- `page.js` defines `HID`, `HIDDevice`, `HIDInputReportEvent`,
+  `HIDConnectionEvent` and `navigator.hid` in secure contexts when
+  `navigator.hid` is absent. The bridge connection is opened lazily on first
+  use of the API, so a page that never touches WebHID costs one parsed
+  script and nothing more.
+- `bridge.js` checks `navigator.userActivation.isActive` for
+  `requestDevice` (`SecurityError` otherwise), shows the chooser in a closed
+  shadow root, accepts only `isTrusted` input, Escape cancels
+  (`NotFoundError`).
+- `background.js`:
+  - connects to the host on the first frame that uses WebHID and
+    disconnects 30 s after the last such frame goes;
+  - grants: devices with a serial number are remembered in
+    `chrome.storage.local` by vendor id, product id and serial; devices
+    without one are granted for that attachment only (`chrome.storage.session`,
+    by device id);
+  - opens the host device on the first `open` from any frame and closes it
+    after the last frame closes it or goes away;
+  - sends `input` only to the frames that opened the device, and
+    `connect`/`disconnect` only to frames whose origin holds a grant;
+  - host missing (connectNative fails): `getDevices` resolves `[]`,
+    `requestDevice` rejects `NotFoundError` with the install command.
+- Action popup: the granted devices per site, each with Remove.
+
+## Packaging
+
+Release asset `webhid-for-search-<version>.zip`: `webhid-for-search-host`
+(universal, ad-hoc signed) and `extension/`. Cask
+`momepp/tap/webhid-for-search` (repo MomePP/homebrew-tap):
+
+- `binary "webhid-for-search-host"`;
+- `artifact "extension"` to
+  `~/Library/Application Support/WebHID for Search/extension`, a path that
+  never changes, because Search derives an unpacked extension's id from
+  SHA-256 of its real path (`Crx.unpackedID`: first 16 bytes, each nibble
+  as `a`+n) and ignores the manifest `key`;
+- `postflight`: remove the quarantine flag from the binary (ad-hoc signed),
+  compute the id, write
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.momepp.webhid_for_search.json`
+  with `allowed_origins: ["chrome-extension://<id>/"]` and `path` =
+  `$(brew --prefix)/bin/webhid-for-search-host`;
+- `uninstall delete:` that JSON and the extension folder.
+
+The user loads the folder once in Search › Settings › Extensions › Load
+Unpacked. After an upgrade, Reload there picks up the new extension.
