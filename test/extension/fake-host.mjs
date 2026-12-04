@@ -5,6 +5,7 @@ const serialless = { ...all[0], id: "fake3", productName: "Serial-less Board", s
 const attached = new Map([...all, serialless].map((d) => [d.id, d]));
 const gone = new Map();
 const open = new Set();
+let openDelay = 0;
 
 function emit(message) {
   const body = Buffer.from(JSON.stringify(message));
@@ -22,12 +23,13 @@ setInterval(() => {
   }
 }, 40);
 
-function handle(request) {
+async function handle(request) {
   const { id, op, device } = request;
   switch (op) {
     case "list": return emit({ id, ok: true, devices: [...attached.values()] });
     case "open":
       if (!attached.has(device)) return fail(id, "NotFoundError", "no device");
+      if (openDelay) await new Promise((r) => setTimeout(r, openDelay));
       open.add(device);
       return emit({ id, ok: true });
     case "close":
@@ -42,6 +44,11 @@ function handle(request) {
     case "receive":
       if (!open.has(device)) return fail(id, "InvalidStateError", "not open");
       return emit({ id, ok: true, data: Buffer.from([request.reportId, 9, 8, 7]).toString("base64") });
+    case "__slow":
+      openDelay = request.ms;
+      return emit({ id, ok: true });
+    case "__opened":
+      return emit({ id, ok: true, devices: [...open] });
     case "__unplug": {
       const d = attached.get(device);
       attached.delete(device); open.delete(device); gone.set(device, d);
@@ -59,13 +66,14 @@ function handle(request) {
 }
 
 let buffer = Buffer.alloc(0);
+let queue = Promise.resolve();
 process.stdin.on("data", (chunk) => {
   buffer = Buffer.concat([buffer, chunk]);
   while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32LE(0)) {
     const n = buffer.readUInt32LE(0);
     const request = JSON.parse(buffer.subarray(4, 4 + n).toString());
     buffer = buffer.subarray(4 + n);
-    handle(request);
+    queue = queue.then(() => handle(request));
   }
 });
 process.stdin.on("end", () => process.exit(0));
