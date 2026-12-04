@@ -169,6 +169,17 @@ const other = makeFrame(worker, { origin: "https://example.org" });
 assert.deepEqual(await other.navigator.hid.getDevices(), []);
 log("another origin has no grant");
 
+const embedded = makeFrame(worker, { top: "https://evil.example" });
+const thirdParty = makeFrame(worker, { origin: "https://ads.example", top: ORIGIN });
+for (const f of [embedded, thirdParty]) {
+  assert.equal((await rejection(f.navigator.hid.getDevices())).name, "SecurityError");
+  assert.equal((await rejection(f.navigator.hid.requestDevice({ filters: GOGO }))).name, "SecurityError");
+  assert.equal(f.chooser(), undefined);
+}
+const leaked = [];
+embedded.navigator.hid.addEventListener("connect", (e) => leaked.push(e));
+embedded.navigator.hid.addEventListener("disconnect", (e) => leaked.push(e));
+
 await device.open();
 const gotDisconnect = nextEvent(hid, "disconnect");
 const gotDisconnect2 = nextEvent(second.navigator.hid, "disconnect");
@@ -186,6 +197,8 @@ const cEvent = await gotConnect;
 assert.strictEqual(cEvent.device, device, "connect carries the same object after replug (same id)");
 assert.strictEqual((await hid.getDevices())[0], device);
 log("unplug -> disconnect (opened=false in every frame); replug -> connect; remembered grant survives");
+assert.equal(leaked.length, 0, "a granted origin embedded under another site hears nothing");
+log("frames not same-origin with the top-level page get SecurityError and no events");
 
 let viaAttr = null;
 hid.ondisconnect = (e) => (viaAttr = e);

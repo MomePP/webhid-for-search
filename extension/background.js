@@ -74,7 +74,7 @@ async function revoke(origin, key) {
     for (const frame of frames) {
       if (frame.origin !== origin) continue;
       release(frame, info.id);
-      post(frame, { event: "revoked", device: info.id });
+      post(frame.port, { event: "revoked", device: info.id });
     }
   }
 }
@@ -128,7 +128,7 @@ const describe = ({ id, vendorId, productId, productName, collections }) => ({ i
 const devices = new Map();
 /** @type {Map<string, {frames: Set<object>, opening: Promise<unknown>}>} device id -> the host's open of it and the frames holding it */
 const openers = new Map();
-/** @type {Set<{port: chrome.runtime.Port, origin: string|null, opened: Set<string>, choosing: object|null}>} */
+/** @type {Set<{port: chrome.runtime.Port, origin: string, opened: Set<string>, choosing: object|null}>} */
 const frames = new Set();
 
 let host = null;
@@ -165,7 +165,7 @@ function ensureHost() {
     owedConnect = null;
     for (const frame of owed ?? []) {
       if (!frames.has(frame)) continue;
-      for (const info of listed) if (isGranted(frame.origin, info)) post(frame, { event: "connect", device: describe(info) });
+      for (const info of listed) if (isGranted(frame.origin, info)) post(frame.port, { event: "connect", device: describe(info) });
     }
     await dropSessionGrants((deviceId) => !devices.has(deviceId));
   });
@@ -204,7 +204,7 @@ function onHostMessage(connection, message) {
       break;
     case "input":
       for (const frame of openers.get(message.device)?.frames ?? []) {
-        post(frame, { event: "input", device: message.device, reportId: message.reportId, data: message.data });
+        post(frame.port, { event: "input", device: message.device, reportId: message.reportId, data: message.data });
       }
       break;
   }
@@ -214,7 +214,7 @@ async function deviceAdded(info) {
   await loaded;
   devices.set(info.id, info);
   for (const frame of frames) {
-    if (frame.origin && isGranted(frame.origin, info)) post(frame, { event: "connect", device: describe(info) });
+    if (isGranted(frame.origin, info)) post(frame.port, { event: "connect", device: describe(info) });
   }
   updateChoosers();
 }
@@ -246,7 +246,7 @@ function detach(id) {
   openers.delete(id);
   for (const frame of frames) {
     frame.opened.delete(id);
-    if (frame.origin && isGranted(frame.origin, info)) post(frame, { event: "disconnect", device: id });
+    if (isGranted(frame.origin, info)) post(frame.port, { event: "disconnect", device: id });
   }
 }
 
@@ -254,7 +254,7 @@ function updateChoosers() {
   for (const frame of frames) {
     if (frame.choosing) {
       const candidates = [...devices.values()].filter((info) => matchesChoice(frame.choosing, info)).map(describe);
-      post(frame, { event: "candidates", devices: candidates });
+      post(frame.port, { event: "candidates", devices: candidates });
     }
   }
 }
@@ -289,7 +289,14 @@ function disconnectHost() {
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "webhid") return;
-  const frame = { port, origin: originOf(port.sender), opened: new Set(), choosing: null };
+  const origin = topLevelOrigin(port.sender);
+  if (!origin) {
+    port.onMessage.addListener((message) =>
+      post(port, { id: message?.id, ok: false, error: { name: "SecurityError", message: "WebHID is disabled in this frame." } }),
+    );
+    return;
+  }
+  const frame = { port, origin, opened: new Set(), choosing: null };
   frames.add(frame);
   clearTimeout(idleTimer);
   port.onMessage.addListener((message) => onFrameMessage(frame, message));
@@ -303,15 +310,19 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-function originOf(sender) {
-  const origin = sender?.origin ?? (sender?.url ? new URL(sender.url).origin : null);
-  return origin && origin !== "null" ? origin : null;
+/**
+ * The frame's origin when it matches the top-level page's, as the `hid` permissions policy's default `'self'`
+ * allows; otherwise null. Grants are keyed by it.
+ */
+function topLevelOrigin(sender) {
+  const origin = sender?.origin;
+  if (!origin || origin === "null" || !sender.tab?.url) return null;
+  return origin === new URL(sender.tab.url).origin ? origin : null;
 }
 
 const operations = {
   async getDevices(frame) {
     await loaded;
-    if (!frame.origin) return [];
     try {
       await ensureHost();
     } catch {
@@ -322,7 +333,6 @@ const operations = {
 
   async choose(frame, { filters, exclusionFilters }) {
     await loaded;
-    requireOrigin(frame);
     await ensureHost();
     frame.choosing = { filters: cleanFilters(filters), exclusionFilters: cleanFilters(exclusionFilters ?? []) };
     return [...devices.values()].filter((info) => matchesChoice(frame.choosing, info)).map(describe);
@@ -385,13 +395,8 @@ const operations = {
   },
 };
 
-function requireOrigin(frame) {
-  if (!frame.origin) throw new Failure("SecurityError", "WebHID is not available to opaque origins.");
-}
-
 async function grantedDevice(frame, id) {
   await loaded;
-  requireOrigin(frame);
   await ensureHost();
   const info = devices.get(id);
   if (!info || !isGranted(frame.origin, info)) throw new Failure("NotFoundError", "No such device.");
@@ -415,9 +420,9 @@ async function release(frame, id) {
 }
 
 // A port whose page has gone throws until its onDisconnect runs, and that frame is dropped then anyway.
-function post(frame, message) {
+function post(port, message) {
   try {
-    frame.port.postMessage(message);
+    port.postMessage(message);
   } catch {}
 }
 
@@ -425,9 +430,9 @@ async function onFrameMessage(frame, message) {
   try {
     if (!Object.hasOwn(operations, message?.op)) throw new Failure("TypeError", "unknown operation");
     const value = await operations[message.op](frame, message);
-    post(frame, { id: message.id, ok: true, value });
+    post(frame.port, { id: message.id, ok: true, value });
   } catch (failure) {
-    post(frame, { id: message?.id, ok: false, error: { name: failure.name, message: failure.message } });
+    post(frame.port, { id: message?.id, ok: false, error: { name: failure.name, message: failure.message } });
   }
 }
 
