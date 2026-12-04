@@ -25,6 +25,7 @@
 
   const handlers = {
     getDevices: () => call("getDevices"),
+    watch: () => call("watch"),
     requestDevice: ({ filters, exclusionFilters }) => requestDevice(filters, exclusionFilters),
     open: ({ device }) => call("open", { device: String(device) }),
     close: ({ device }) => call("close", { device: String(device) }),

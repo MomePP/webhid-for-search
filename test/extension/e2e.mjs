@@ -33,6 +33,7 @@ function nativePort(hostPath, chrome) {
   const gone = (message) => { chrome.runtime.lastError = message && { message }; port.discL.forEach((f) => f()); chrome.runtime.lastError = undefined; };
   child.on("error", () => gone("Specified native messaging host not found."));
   child.on("exit", (code) => { port.exitCode = code; if (!port.closed) gone(`host exited ${code}`); });
+  child.stdin.on("error", () => {}); // a write racing the host's exit; Chrome reports that as the disconnect above
   child.stdout.on("data", (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32LE(0)) {

@@ -302,6 +302,11 @@
       super();
     }
 
+    addEventListener(type, listener, options) {
+      super.addEventListener(type, listener, options);
+      if (type === "connect" || type === "disconnect") watch();
+    }
+
     async getDevices() {
       return (await request("getDevices")).map(deviceFor);
     }
@@ -314,6 +319,14 @@
   defineEventHandler(HID, "disconnect");
 
   const hid = new HID(PRIVATE);
+  let watching = false;
+
+  /** Connection events only reach a page the worker knows, with the host running. */
+  function watch() {
+    if (watching) return;
+    watching = true;
+    request("watch").catch(() => {});
+  }
 
   function onEvent(message) {
     if (message.event === "reset") {
