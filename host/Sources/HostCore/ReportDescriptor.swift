@@ -15,7 +15,6 @@ public enum DescriptorError: Error, Equatable {
 }
 
 public struct ParsedDescriptor: Sendable, Equatable {
-    /// As in Chromium: no report counts as longer than this, whatever its descriptor claims.
     public static let maxReportBytes = 0xFFFF
 
     public let collections: [HIDCollectionInfo]

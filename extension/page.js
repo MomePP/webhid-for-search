@@ -321,14 +321,12 @@
   const hid = new HID(PRIVATE);
   let watching = false;
 
-  /** Connection events only reach a page the worker knows, with the host running. */
   function watch() {
     if (watching) return;
     watching = true;
     request("watch").catch(() => {});
   }
 
-  /** The extension's worker stopped and forgot this page: reopen what the page had open and watch again. */
   function reconnect() {
     if (watching) request("watch").catch(() => {});
     for (const device of devicesById.values()) {

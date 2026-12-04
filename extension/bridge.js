@@ -123,7 +123,6 @@
 
   let choosing = false;
   let chooser = null;
-  // A click in the last chooser also gave the page activation, so another chooser needs a gesture of its own.
   let gesturedSinceChooser = true;
 
   for (const type of ["pointerdown", "keydown"]) {
@@ -135,7 +134,7 @@
       true,
     );
   }
-  window.addEventListener("toggle", (event) => chooser?.coverChanged(event), true);
+  window.addEventListener("toggle", (event) => chooser?.reraiseIfCovered(event), true);
 
   async function requestDevice(filters, exclusionFilters) {
     if (!navigator.userActivation?.isActive || !gesturedSinceChooser) {
@@ -200,8 +199,7 @@
   const hex4 = (number) => number.toString(16).padStart(4, "0");
 
   const HOST_STYLE = "all: initial !important; position: fixed !important; inset: 0 !important; display: block !important;";
-  // A click that lands just as the chooser appears may have been aimed at what the page showed there before.
-  const GUARD_MS = 500;
+  const IGNORE_CLICKS_AFTER_SHOWN_MS = 500;
 
   class Chooser {
     #selected = new Set();
@@ -212,7 +210,7 @@
     #host = h("div");
     #previousFocus = document.activeElement;
     #shownAt = 0;
-    #guard = new MutationObserver(() => this.#reassert());
+    #guard = new MutationObserver(() => this.#undoPageTampering());
     #onKey = (event) => {
       if (event.isTrusted && event.key === "Escape") {
         event.preventDefault();
@@ -246,7 +244,7 @@
       const root = this.#host.attachShadow({ mode: "closed" });
       root.append(h("style", {}, css), backdrop);
       document.documentElement.append(this.#host);
-      this.#reassert();
+      this.#undoPageTampering();
       this.#guard.observe(this.#host, { attributes: true });
       this.#guard.observe(document, { childList: true, subtree: true });
       window.addEventListener("keydown", this.#onKey, true);
@@ -255,8 +253,7 @@
       dialog.focus();
     }
 
-    /** The host lives in the page's DOM, so the page can restyle, hide or move it: undo that and stay in the top layer. */
-    #reassert() {
+    #undoPageTampering() {
       if (!this.#host.isConnected) return this.finish([]);
       for (const name of this.#host.getAttributeNames()) {
         if (name !== "style" && name !== "popover") this.#host.removeAttribute(name);
@@ -273,13 +270,12 @@
       this.#shownAt = performance.now();
     }
 
-    /** The page hid the chooser or put something in the top layer over it: show the chooser on top again. */
-    coverChanged(event) {
+    reraiseIfCovered(event) {
       if (event.target === this.#host ? event.newState === "closed" : event.newState === "open") this.#raise();
     }
 
     #accepts(event) {
-      return event.isTrusted && performance.now() - this.#shownAt >= GUARD_MS;
+      return event.isTrusted && performance.now() - this.#shownAt >= IGNORE_CLICKS_AFTER_SHOWN_MS;
     }
 
     update(devices) {

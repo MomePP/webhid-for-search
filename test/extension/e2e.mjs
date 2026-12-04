@@ -26,6 +26,8 @@ class FakePort {
   }
 }
 
+const ignoreWriteAfterExit = () => {};
+
 function nativePort(hostPath, chrome) {
   const port = new FakePort("native");
   const child = spawn(hostPath, ["chrome-extension://test/"], { stdio: ["pipe", "pipe", "inherit"] });
@@ -33,7 +35,7 @@ function nativePort(hostPath, chrome) {
   const gone = (message) => { chrome.runtime.lastError = message && { message }; port.discL.forEach((f) => f()); chrome.runtime.lastError = undefined; };
   child.on("error", () => gone("Specified native messaging host not found."));
   child.on("exit", (code) => { port.exitCode = code; if (!port.closed) gone(`host exited ${code}`); });
-  child.stdin.on("error", () => {}); // a write racing the host's exit; Chrome reports that as the disconnect above
+  child.stdin.on("error", ignoreWriteAfterExit);
   child.stdout.on("data", (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     while (buffer.length >= 4 && buffer.length >= 4 + buffer.readUInt32LE(0)) {
@@ -142,12 +144,9 @@ export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin
   return {
     window: sandbox, navigator: sandbox.navigator, ports, activation: (on) => (sandbox.navigator.userActivation.isActive = on),
     chooser: () => documentElement.children.filter((c) => !c.removed).at(-1)?.shadow,
-    /** The worker's end of every port goes away, as when the service worker stops; later connections reach `next`. */
     workerStopped(next = worker) { worker = next; ports.filter((p) => !p.closed).forEach((p) => p.peer.disconnect()); },
     async untilChooser() { for (let i = 0; i < 200; i++) { const c = this.chooser(); if (c) return c; await sleep(10); } throw new Error("no chooser"); },
-    /** A trusted pointer press on the page, outside any chooser. */
     gesture: () => sandbox.dispatchWindow("pointerdown", { isTrusted: true }),
-    /** Moves the page's clock, which the chooser's click guard reads. */
     skip: (ms) => (clock += ms),
   };
 }
