@@ -111,7 +111,6 @@ assert.ok(seenListener.length > 0);
 log("grant, same object, open() twice ok, inputreport -> oninputreport and listeners with 63-byte DataView");
 
 // --- sendReport with every BufferSource ---
-const echo = (promise) => Promise.all([promise, nextEvent(device, "inputreport")]);
 const bytes = (e) => [...new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength)];
 const waitEcho = async (send, expected) => {
   const got = [];
@@ -146,7 +145,7 @@ log("sendReport argument errors");
 let list = await worker.popup({ type: "grants" });
 assert.equal(list.length, 1);
 assert.equal(list[0].devices[0].remembered, true);
-assert.ok(JSON.stringify(worker.store.local).includes("206EF1B4632") || Object.keys(worker.store.local.grants ?? {}).length === 1);
+assert.equal(Object.keys(worker.store.local.grants ?? {}).length, 1);
 assert.deepEqual(worker.store.session.sessionGrants ?? {}, {});
 log("popup lists the remembered grant; storage.local holds it, storage.session does not");
 
@@ -174,7 +173,7 @@ log("another origin has no grant");
 await device.open();
 const gotDisconnect = nextEvent(hid, "disconnect");
 const gotDisconnect2 = nextEvent(second.navigator.hid, "disconnect");
-worker.natives[0].postMessage({ id: 9003, op: "__unplug", device: device === device2 ? "" : "100016009" });
+worker.natives[0].postMessage({ id: 9003, op: "__unplug", device: "100016009" });
 const dEvent = await gotDisconnect;
 await gotDisconnect2;
 assert.ok(dEvent instanceof frame.window.HIDConnectionEvent);

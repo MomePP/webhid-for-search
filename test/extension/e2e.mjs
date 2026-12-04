@@ -2,12 +2,10 @@
 import vm from "node:vm";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
-import assert from "node:assert/strict";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
 const ORIGIN = "https://code-coach.gogoboard.org";
 const read = (f) => fs.readFileSync(`${ROOT}/extension/${f}`, "utf8");
-const tick = () => new Promise((r) => setImmediate(r));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class FakePort {
@@ -131,11 +129,9 @@ export function makeFrame(worker, { active = true, origin = ORIGIN } = {}) {
   self = vm.runInContext("globalThis", ctx);
   vm.runInContext(read("bridge.js"), ctx, { filename: "bridge.js" });
   vm.runInContext(read("page.js"), ctx, { filename: "page.js" });
-  const run = (code) => vm.runInContext(code, ctx);
   return {
-    window: sandbox, navigator: sandbox.navigator, ports, run, activation: (on) => (sandbox.navigator.userActivation.isActive = on),
+    window: sandbox, navigator: sandbox.navigator, ports, activation: (on) => (sandbox.navigator.userActivation.isActive = on),
     chooser: () => documentElement.children.filter((c) => !c.removed).at(-1)?.shadow,
     async untilChooser() { for (let i = 0; i < 200; i++) { const c = this.chooser(); if (c) return c; await sleep(10); } throw new Error("no chooser"); },
-    ctx,
   };
 }
