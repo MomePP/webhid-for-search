@@ -82,6 +82,12 @@ export function makeWorker(hostPath, { timeScale = 1, session = {} } = {}) {
 class FakeElement {
   constructor(tag) { this.tagName = tag; this.children = []; this.attributes = {}; this.listeners = {}; this.style = {}; this.hidden = false; this.checked = false; this.removed = false; }
   setAttribute(k, v) { this.attributes[k] = String(v); }
+  removeAttribute(k) { delete this.attributes[k]; }
+  getAttributeNames() { return Object.keys(this.attributes); }
+  get isConnected() { return !this.removed; }
+  showPopover() { this.popoverOpen = true; }
+  hidePopover() { this.popoverOpen = false; }
+  matches(selector) { return selector === ":popover-open" && Boolean(this.popoverOpen); }
   toggleAttribute(k, on) { if (on) this.attributes[k] = ""; else delete this.attributes[k]; }
   #wrap(n) { if (typeof n !== "string") return n; const t = new FakeElement("#text"); t.text = n; return t; }
   append(...nodes) { this.children.push(...nodes.map((n) => this.#wrap(n))); }
@@ -98,10 +104,13 @@ class FakeElement {
 export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin } = {}) {
   const listeners = {};
   const documentElement = new FakeElement("html");
+  let clock = 0;
   const sandbox = {
     console, setInterval, clearInterval, setTimeout, btoa, atob, MessageChannel, Event, EventTarget, DOMException,
     isSecureContext: true, location: { origin },
     document: { documentElement, createElement: (t) => new FakeElement(t), activeElement: null },
+    performance: { now: () => clock },
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
     addEventListener: (t, f) => (listeners[t] ??= []).push(f),
     removeEventListener: (t, f) => (listeners[t] = (listeners[t] ?? []).filter((g) => g !== f)),
     postMessage(data, _origin, ports) { setImmediate(() => (listeners.message ?? []).forEach((f) => f({ source: self, data, ports }))); },
@@ -136,5 +145,9 @@ export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin
     /** The worker's end of every port goes away, as when the service worker stops; later connections reach `next`. */
     workerStopped(next = worker) { worker = next; ports.filter((p) => !p.closed).forEach((p) => p.peer.disconnect()); },
     async untilChooser() { for (let i = 0; i < 200; i++) { const c = this.chooser(); if (c) return c; await sleep(10); } throw new Error("no chooser"); },
+    /** A trusted pointer press on the page, outside any chooser. */
+    gesture: () => sandbox.dispatchWindow("pointerdown", { isTrusted: true }),
+    /** Moves the page's clock, which the chooser's click guard reads. */
+    skip: (ms) => (clock += ms),
   };
 }

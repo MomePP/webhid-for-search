@@ -21,8 +21,10 @@ const ask = (native, fields) => new Promise((resolve) => {
 const hostOpened = async (worker) => (await ask(worker.natives.at(-1), { op: "__opened" })).devices;
 
 async function pick(frame, filters, label) {
+  frame.gesture();
   const pending = frame.navigator.hid.requestDevice({ filters });
   const root = await frame.untilChooser();
+  frame.skip(500);
   const rows = root.all().filter((e) => e.tagName === "label");
   const row = rows.find((r) => r.label.includes(label));
   assert.ok(row, `row ${label} in ${rows.map((r) => r.label)}`);
@@ -59,13 +61,20 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("only one chooser at a time; trusted Escape -> [], untrusted ignored");
 
+assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "SecurityError", "closing a chooser spends the gesture");
+frame.window.dispatchWindow("keydown", { isTrusted: true, key: "a", repeat: true });
+frame.window.dispatchWindow("pointerdown", { isTrusted: false });
+assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "SecurityError", "a held key or a synthetic press is no new gesture");
+frame.gesture();
 pending = hid.requestDevice({ filters: [{ vendorId: 0x461 }], exclusionFilters: [{ vendorId: 0x461 }] });
 root = await frame.untilChooser();
 assert.equal(root.all().filter((e) => e.tagName === "input").length, 0);
 assert.ok(root.all().some((e) => e.label.includes("No compatible devices")));
 escape(frame);
 assert.deepEqual(await pending, []);
+log("another chooser needs a trusted press or key after the last one closed");
 
+frame.gesture();
 pending = hid.requestDevice({ filters: [{ vendorId: 0x461, productId: 0x20, usagePage: 0xff00, usage: 2 }] });
 root = await frame.untilChooser();
 assert.equal(root.all().filter((e) => e.tagName === "input").length, 0, "usage filter must match a top-level collection usage");
@@ -73,6 +82,7 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("exclusionFilters and usage filters narrow the list");
 
+frame.gesture();
 pending = hid.requestDevice({ filters: GOGO });
 root = await frame.untilChooser();
 const rowCount = () => frame.chooser().all().filter((e) => e.tagName === "label").length;
@@ -86,6 +96,24 @@ assert.equal(rowCount(), 3, "plugged device joins the open chooser");
 escape(frame);
 assert.deepEqual(await pending, []);
 log("chooser follows hot-plug");
+
+frame.gesture();
+pending = hid.requestDevice({ filters: GOGO });
+await frame.untilChooser();
+const firstBox = () => frame.chooser().all().find((e) => e.tagName === "input");
+firstBox().checked = true;
+firstBox().fire("change");
+assert.equal(firstBox().checked, false, "a click in the chooser's first 500 ms selects nothing");
+frame.skip(500);
+firstBox().checked = true;
+firstBox().fire("change");
+frame.window.dispatchWindow("toggle", { target: {}, newState: "open" });
+frame.chooser().all().find((e) => e.tagName === "button" && e.label === "Connect").fire("click");
+await sleep(30);
+assert.ok(frame.chooser(), "Connect right after the chooser is raised over a page popover is ignored");
+escape(frame);
+assert.deepEqual(await pending, []);
+log("the chooser ignores clicks for 500 ms after it appears or is raised again");
 
 const [device] = await pick(frame, GOGO, "GoGo Board 7");
 assert.ok(device instanceof frame.window.HIDDevice);
