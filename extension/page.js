@@ -334,8 +334,8 @@
       if (!state.opened) continue;
       request("open", { device: state.id }).catch(() => {
         if (!state.opened) return;
-        state.opened = false;
         hid.dispatchEvent(new HIDConnectionEvent("disconnect", { device }));
+        state.opened = false;
       });
     }
   }
@@ -354,8 +354,8 @@
     const state = states.get(device);
     switch (message.event) {
       case "disconnect":
-        state.opened = false;
         hid.dispatchEvent(new HIDConnectionEvent("disconnect", { device }));
+        state.opened = false;
         break;
       case "revoked":
         state.opened = false;
