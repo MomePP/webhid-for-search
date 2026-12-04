@@ -14,11 +14,7 @@ if CommandLine.arguments.count > 1, ["--register", "--unregister"].contains(Comm
     let home = String(cString: dir)
     do {
         if CommandLine.arguments[1] == "--register" {
-            guard let hostPath = Registration.invocationPathKeepingSymlinks(
-                argv0: CommandLine.arguments[0],
-                cwd: FileManager.default.currentDirectoryPath,
-                searchPath: ProcessInfo.processInfo.environment["PATH"] ?? "")
-            else { fail("cannot work out the host's own path from \(CommandLine.arguments[0])") }
+            guard let hostPath = Registration.ownExecutablePath() else { fail("cannot work out the host's own path") }
             let done = try Registration.register(home: home, hostPath: hostPath)
             print("Wrote \(done.manifestPath)\n  extension id \(done.extensionID)\n  host path \(hostPath)")
         } else if try Registration.unregister(home: home) {

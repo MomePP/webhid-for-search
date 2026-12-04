@@ -80,16 +80,16 @@ public enum Registration {
         return true
     }
 
-    public static func invocationPathKeepingSymlinks(argv0: String, cwd: String, searchPath: String) -> String? {
-        if argv0.hasPrefix("/") { return argv0 }
-        if argv0.contains("/") {
-            let parts = (cwd + "/" + argv0).split(separator: "/").filter { $0 != "." }
-            return "/" + parts.joined(separator: "/")
-        }
-        for dir in searchPath.split(separator: ":") {
-            let candidate = (dir.hasPrefix("/") ? String(dir) : cwd + "/" + dir) + "/" + argv0
-            if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
-        }
-        return nil
+    public static func normalizedPath(_ path: String) -> String {
+        let parts = path.split(separator: "/").filter { $0 != "." }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    public static func ownExecutablePath() -> String? {
+        var size: UInt32 = 0
+        _ = _NSGetExecutablePath(nil, &size)
+        var buffer = [CChar](repeating: 0, count: Int(size))
+        guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
+        return normalizedPath(String(cString: buffer))
     }
 }

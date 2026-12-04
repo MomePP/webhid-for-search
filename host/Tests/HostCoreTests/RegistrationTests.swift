@@ -88,11 +88,9 @@ import Testing
         #expect(fm.fileExists(atPath: chromium + "/Crashpad"))
     }
 
-    @Test func invocationPathKeepsSymlinksAndMakesRelativePathsAbsolute() {
-        #expect(Registration.invocationPathKeepingSymlinks(argv0: "/opt/homebrew/bin/h", cwd: "/w", searchPath: "") == "/opt/homebrew/bin/h")
-        #expect(Registration.invocationPathKeepingSymlinks(argv0: "./bin/h", cwd: "/w/x", searchPath: "") == "/w/x/bin/h")
-        #expect(Registration.invocationPathKeepingSymlinks(argv0: "definitely-not-a-program", cwd: "/w", searchPath: "/usr/bin:/bin") == nil)
-        #expect(Registration.invocationPathKeepingSymlinks(argv0: "ls", cwd: "/w", searchPath: "/nope:/bin") == "/bin/ls")
+    @Test func normalizedPathDropsDotComponentsWithoutResolvingSymlinks() {
+        #expect(Registration.normalizedPath("/opt/homebrew/bin/./h") == "/opt/homebrew/bin/h")
+        #expect(Registration.normalizedPath("/w/./x//bin/h") == "/w/x/bin/h")
     }
 
     private func makeSandbox() throws -> String {
