@@ -89,13 +89,12 @@ import Testing
     }
 
     @Test func invocationPathKeepsSymlinksAndMakesRelativePathsAbsolute() {
-        #expect(Registration.invocationPath(argv0: "/opt/homebrew/bin/h", cwd: "/w", searchPath: "") == "/opt/homebrew/bin/h")
-        #expect(Registration.invocationPath(argv0: "./bin/h", cwd: "/w/x", searchPath: "") == "/w/x/bin/h")
-        #expect(Registration.invocationPath(argv0: "definitely-not-a-program", cwd: "/w", searchPath: "/usr/bin:/bin") == nil)
-        #expect(Registration.invocationPath(argv0: "ls", cwd: "/w", searchPath: "/nope:/bin") == "/bin/ls")
+        #expect(Registration.invocationPathKeepingSymlinks(argv0: "/opt/homebrew/bin/h", cwd: "/w", searchPath: "") == "/opt/homebrew/bin/h")
+        #expect(Registration.invocationPathKeepingSymlinks(argv0: "./bin/h", cwd: "/w/x", searchPath: "") == "/w/x/bin/h")
+        #expect(Registration.invocationPathKeepingSymlinks(argv0: "definitely-not-a-program", cwd: "/w", searchPath: "/usr/bin:/bin") == nil)
+        #expect(Registration.invocationPathKeepingSymlinks(argv0: "ls", cwd: "/w", searchPath: "/nope:/bin") == "/bin/ls")
     }
 
-    /// A temp folder given by its real path, so expected ids do not depend on `/var` being a link.
     private func makeSandbox() throws -> String {
         let made = NSTemporaryDirectory() + "webhid-reg-" + UUID().uuidString
         try FileManager.default.createDirectory(atPath: made, withIntermediateDirectories: true)

@@ -1,8 +1,6 @@
 import CryptoKit
 import Foundation
 
-/// What `--register` and `--unregister` do: tell Search's native messaging where the host is and which
-/// extension may talk to it. Everything takes the home folder as a parameter so tests never touch the real one.
 public enum Registration {
     public static let hostName = "dev.momepp.webhid_for_search"
 
@@ -25,8 +23,7 @@ public enum Registration {
         chromiumFolder(home: home) + "/NativeMessagingHosts/\(hostName).json"
     }
 
-    /// Search reads `Chromium/NativeMessagingHosts` as well as Chrome's folder. Homebrew's cask sandbox cannot
-    /// create `Google/Chrome`, and this leaves Chrome's own folder untouched.
+    /// Search reads `Chromium/NativeMessagingHosts` as well as Chrome's folder.
     static func chromiumFolder(home: String) -> String {
         home + "/Library/Application Support/Chromium"
     }
@@ -43,7 +40,6 @@ public enum Registration {
         return String(decoding: id, as: UTF8.self)
     }
 
-    /// `realpath(3)`: every symlink resolved. Nil when the path does not exist.
     public static func realPath(_ path: String) -> String? {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
@@ -62,7 +58,6 @@ public enum Registration {
             withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
-    /// Writes the manifest for the extension installed under `home`. `hostPath` is recorded as given.
     @discardableResult
     public static func register(home: String, hostPath: String) throws -> (manifestPath: String, extensionID: String) {
         let folder = extensionFolder(home: home)
@@ -75,8 +70,6 @@ public enum Registration {
         return (path, id)
     }
 
-    /// Removes the manifest, then `NativeMessagingHosts` and `Chromium` if each is left empty.
-    /// Returns whether there was a manifest.
     @discardableResult
     public static func unregister(home: String) throws -> Bool {
         let path = manifestPath(home: home)
@@ -87,9 +80,7 @@ public enum Registration {
         return true
     }
 
-    /// The program's own path as invoked, made absolute without resolving symlinks, so a Homebrew
-    /// `bin/` link is recorded rather than the Caskroom version folder it points into.
-    public static func invocationPath(argv0: String, cwd: String, searchPath: String) -> String? {
+    public static func invocationPathKeepingSymlinks(argv0: String, cwd: String, searchPath: String) -> String? {
         if argv0.hasPrefix("/") { return argv0 }
         if argv0.contains("/") {
             let parts = (cwd + "/" + argv0).split(separator: "/").filter { $0 != "." }
