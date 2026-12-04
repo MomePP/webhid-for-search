@@ -1,6 +1,5 @@
 import Foundation
 
-/// DOMException names the worker maps one to one onto rejections.
 public struct HIDFailure: Error, Sendable, Equatable, Encodable {
     public enum Name: String, Sendable, Encodable {
         case notFound = "NotFoundError"
@@ -33,7 +32,6 @@ public struct Request: Sendable, Equatable {
 
 public enum Incoming: Sendable, Equatable {
     case request(Request)
-    /// `id` is nil when not even that could be read; there is nobody to answer then.
     case invalid(id: Int?, reason: String)
 
     public static func decode(_ payload: Data) -> Incoming {
@@ -98,7 +96,6 @@ public enum Incoming: Sendable, Equatable {
     }
 }
 
-/// Everything the host writes to stdout: replies carry the request id, events do not.
 public enum Outgoing: Sendable, Equatable, Encodable {
     case ok(id: Int)
     case devices(id: Int, [DeviceInfo])

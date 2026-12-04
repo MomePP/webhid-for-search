@@ -5,7 +5,6 @@ import Foundation
 /// Collections Chromium protects (FIDO, and the Generic Desktop pointer, mouse, keyboard, keypad and
 /// system control usages) vanish from `collections`, and their report ids are never permitted.
 public struct DeviceProfile: Sendable, Equatable {
-    /// Unprotected top-level collections, as pages see them.
     public let collections: [HIDCollectionInfo]
     public let usesReportIds: Bool
     private let permitted: Set<ReportKey>
@@ -34,15 +33,12 @@ public struct DeviceProfile: Sendable, Equatable {
         reportBits = parsed.reportBits
     }
 
-    /// A device with nothing left to talk to is not offered to pages at all.
     public var isListable: Bool { !permitted.isEmpty }
 
-    /// Only report ids declared by an unprotected collection may be sent, requested, or delivered.
     public func permits(_ kind: ReportKind, _ reportId: UInt8) -> Bool {
         permitted.contains(ReportKey(kind, reportId))
     }
 
-    /// Size in bytes of the largest report of `kind`, protected ones included, without the report id byte.
     public func maxReportBytes(_ kind: ReportKind) -> Int {
         reportBits.lazy.filter { $0.key.kind == kind }.map { ($0.value + 7) / 8 }.max() ?? 0
     }

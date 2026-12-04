@@ -3,8 +3,6 @@ import HostCore
 import IOKit
 import IOKit.hid
 
-/// Owns every IOKit object. Everything here runs on the main thread: the manager and the open devices are
-/// scheduled on the main run loop, and requests from the stdin thread are hopped onto it.
 @MainActor
 final class HIDHost {
     private let output: StdoutWriter
@@ -14,8 +12,6 @@ final class HIDHost {
     init(output: StdoutWriter) {
         self.output = output
     }
-
-    // MARK: Enumeration
 
     func start() {
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -48,7 +44,6 @@ final class HIDHost {
         }
     }
 
-    /// Devices present at startup are not announced: the worker learns them from its first `list`.
     private func attach(_ hid: IOHIDDevice, announce: Bool) {
         guard let entryID = Self.registryEntryID(of: hid) else { return }
         let id = String(entryID, radix: 16)
@@ -75,8 +70,6 @@ final class HIDHost {
         devices[device.info.id] = nil
         output.send(.removed(device: device.info.id))
     }
-
-    // MARK: Requests
 
     func handle(_ payload: Data) {
         switch Incoming.decode(payload) {
@@ -150,7 +143,7 @@ final class HIDHost {
         // macOS wants the report id in front of the payload unless it is 0.
         var bytes = reportId != 0 ? [reportId] + data : [UInt8](data)
         let count = bytes.count
-        bytes.append(0) // keeps the pointer valid for an empty report
+        bytes.append(0)
         let result = bytes.withUnsafeBufferPointer {
             IOHIDDeviceSetReport(device.hid, type, CFIndex(reportId), $0.baseAddress!, count)
         }
@@ -172,8 +165,6 @@ final class HIDHost {
         return Data(buffer[0..<skip + length])
     }
 
-    // MARK: IOKit helpers
-
     private static func property<T>(_ hid: IOHIDDevice, _ key: String) -> T? {
         IOHIDDeviceGetProperty(hid, key as CFString) as? T
     }
@@ -186,7 +177,6 @@ final class HIDHost {
     }
 
     private static func failure(_ result: IOReturn, _ action: String) -> HIDFailure {
-        // Input Monitoring not granted to the browser shows up as one of these two.
         let refused = UInt32(bitPattern: result) == 0xE000_02E2 || UInt32(bitPattern: result) == 0xE000_02C1
         let detail = "\(action) failed (IOKit 0x\(String(UInt32(bitPattern: result), radix: 16)))"
         return refused
@@ -195,7 +185,6 @@ final class HIDHost {
     }
 }
 
-/// One listed HID interface. `input` is non-nil exactly while the device is open.
 @MainActor
 final class Device {
     let entryID: UInt64
@@ -230,7 +219,6 @@ final class Device {
     }
 }
 
-/// The memory IOKit writes input reports into while a device is open.
 final class InputBuffer {
     let pointer: UnsafeMutablePointer<UInt8>
     let capacity: Int

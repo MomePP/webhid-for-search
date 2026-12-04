@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Stand-in for webhid-for-search-host that replays a GoGo Board 7 and Command Module, so the extension runs without hardware.
 import fs from "node:fs";
 const all = JSON.parse(fs.readFileSync(new URL("./gogo-devices.json", import.meta.url)));
 const serialless = { ...all[0], id: "fake3", productName: "Serial-less Board", serialNumber: "" };
@@ -39,7 +38,7 @@ function handle(request) {
       if (!open.has(device)) return fail(id, "InvalidStateError", "not open");
       if (request.reportId !== 0) return fail(id, "NotAllowedError", "protected");
       emit({ id, ok: true });
-      return emit({ event: "input", device, reportId: request.reportId, data: request.data }); // echo
+      return emit({ event: "input", device, reportId: request.reportId, data: request.data });
     case "receive":
       if (!open.has(device)) return fail(id, "InvalidStateError", "not open");
       return emit({ id, ok: true, data: Buffer.from([request.reportId, 9, 8, 7]).toString("base64") });

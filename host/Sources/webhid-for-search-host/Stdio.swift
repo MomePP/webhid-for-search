@@ -1,8 +1,6 @@
 import Foundation
 import HostCore
 
-/// The only writer of stdout. Every message is encoded and written on one serial queue, in send order,
-/// so the main thread never blocks on a full pipe and frames never interleave.
 final class StdoutWriter: Sendable {
     private let queue = DispatchQueue(label: "webhid.stdout")
 
@@ -13,7 +11,6 @@ final class StdoutWriter: Sendable {
         }
     }
 
-    /// Blocks until everything sent so far is written.
     func flush() {
         queue.sync {}
     }
@@ -25,7 +22,7 @@ final class StdoutWriter: Sendable {
                 let written = write(STDOUT_FILENO, bytes.baseAddress! + offset, bytes.count - offset)
                 if written < 0 {
                     if errno == EINTR { continue }
-                    exit(0) // the browser closed the pipe; nobody is left to talk to
+                    exit(0)
                 }
                 offset += written
             }
@@ -34,7 +31,6 @@ final class StdoutWriter: Sendable {
 }
 
 enum Stdin {
-    /// Reads frames from stdin on a background thread until EOF or a corrupt stream, then calls `onEnd` once.
     static func readFrames(onFrame: @escaping @Sendable (Data) -> Void, onEnd: @escaping @Sendable () -> Void) {
         let thread = Thread {
             var decoder = FrameDecoder()

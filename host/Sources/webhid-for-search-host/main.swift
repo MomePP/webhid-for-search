@@ -1,6 +1,5 @@
 import Foundation
 
-// Search starts the host with the caller origin as argv[1]; the extension id is already enforced by the manifest.
 signal(SIGPIPE, SIG_IGN)
 
 let output = StdoutWriter()

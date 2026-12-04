@@ -14,12 +14,9 @@ public enum DescriptorError: Error, Equatable {
     case truncatedItem(offset: Int)
 }
 
-/// A HID report descriptor parsed the way https://wicg.github.io/webhid/ (parse the report descriptor) describes.
 public struct ParsedDescriptor: Sendable, Equatable {
-    /// Top-level collections. A report belongs to every collection it is nested in.
     public let collections: [HIDCollectionInfo]
     public let usesReportIds: Bool
-    /// Total payload bits per report, for sizing buffers.
     public let reportBits: [ReportKey: Int]
 
     public init(_ bytes: [UInt8]) throws {
@@ -98,7 +95,6 @@ private struct UnitState {
     }
 }
 
-/// What Push and Pop save and restore. The report id is deliberately not in here: Push/Pop leave it alone.
 private struct GlobalState {
     var usagePage: UInt32 = 0
     var logicalMinimum = 0
@@ -111,7 +107,6 @@ private struct GlobalState {
     var reportCount = 0
 }
 
-/// Cleared after every main item.
 private struct LocalState {
     var usages: [UInt32] = []
     var usageMinimum: UInt32?
