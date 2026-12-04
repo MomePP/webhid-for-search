@@ -13,7 +13,8 @@ public struct DeviceProfile: Sendable, Equatable {
 
     public init(descriptor: [UInt8]) throws {
         let parsed = try ParsedDescriptor(descriptor)
-        let (protected, open) = parsed.collections.partitioned(by: Self.isProtected)
+        let protected = parsed.collections.filter(Self.isProtected)
+        let open = parsed.collections.filter { !Self.isProtected($0) }
 
         func keys(_ collections: [HIDCollectionInfo]) -> Set<ReportKey> {
             var keys: Set<ReportKey> = []
@@ -52,11 +53,5 @@ public struct DeviceProfile: Sendable, Equatable {
         case 0x01: [0x01, 0x02, 0x06, 0x07, 0x80].contains(collection.usage)
         default: false
         }
-    }
-}
-
-private extension Array {
-    func partitioned(by predicate: (Element) -> Bool) -> (matching: [Element], rest: [Element]) {
-        (filter(predicate), filter { !predicate($0) })
     }
 }
