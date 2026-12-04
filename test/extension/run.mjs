@@ -38,21 +38,21 @@ async function pick(frame, filters, label) {
 const worker = makeWorker(FAKE, { timeScale: 1000 });
 const frame = makeFrame(worker);
 const hid = frame.navigator.hid;
-const GOGO = [{ vendorId: 0x461, usagePage: 0xff00 }];
+const TEST_FILTER = [{ vendorId: 0x1209, usagePage: 0xff00 }];
 
 assert.deepEqual(await hid.getDevices(), []);
 
 frame.activation(false);
-assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "SecurityError");
+assert.equal((await rejection(hid.requestDevice({ filters: TEST_FILTER }))).name, "SecurityError");
 frame.activation(true);
 for (const bad of [undefined, {}, { filters: [{}] }, { filters: [{ productId: 1 }] }, { filters: [{ usage: 1 }] }, { filters: [], exclusionFilters: [] }, { filters: 5 }]) {
   assert.equal((await rejection(hid.requestDevice(bad))).name, "TypeError", JSON.stringify(bad));
 }
 log("SecurityError without activation; TypeError for invalid options");
 
-let pending = hid.requestDevice({ filters: GOGO });
+let pending = hid.requestDevice({ filters: TEST_FILTER });
 let root = await frame.untilChooser();
-assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "InvalidStateError", "second chooser refused");
+assert.equal((await rejection(hid.requestDevice({ filters: TEST_FILTER }))).name, "InvalidStateError", "second chooser refused");
 assert.equal(root.all().filter((e) => e.tagName === "input").length, 3);
 frame.window.dispatchWindow("keydown", { isTrusted: false, key: "Escape", preventDefault() {}, stopPropagation() {} });
 await sleep(30);
@@ -61,12 +61,12 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("only one chooser at a time; trusted Escape -> [], untrusted ignored");
 
-assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "SecurityError", "closing a chooser spends the gesture");
+assert.equal((await rejection(hid.requestDevice({ filters: TEST_FILTER }))).name, "SecurityError", "closing a chooser spends the gesture");
 frame.window.dispatchWindow("keydown", { isTrusted: true, key: "a", repeat: true });
 frame.window.dispatchWindow("pointerdown", { isTrusted: false });
-assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "SecurityError", "a held key or a synthetic press is no new gesture");
+assert.equal((await rejection(hid.requestDevice({ filters: TEST_FILTER }))).name, "SecurityError", "a held key or a synthetic press is no new gesture");
 frame.gesture();
-pending = hid.requestDevice({ filters: [{ vendorId: 0x461 }], exclusionFilters: [{ vendorId: 0x461 }] });
+pending = hid.requestDevice({ filters: [{ vendorId: 0x1209 }], exclusionFilters: [{ vendorId: 0x1209 }] });
 root = await frame.untilChooser();
 assert.equal(root.all().filter((e) => e.tagName === "input").length, 0);
 assert.ok(root.all().some((e) => e.label.includes("No compatible devices")));
@@ -75,7 +75,7 @@ assert.deepEqual(await pending, []);
 log("another chooser needs a trusted press or key after the last one closed");
 
 frame.gesture();
-pending = hid.requestDevice({ filters: [{ vendorId: 0x461, productId: 0x20, usagePage: 0xff00, usage: 2 }] });
+pending = hid.requestDevice({ filters: [{ vendorId: 0x1209, productId: 0x0001, usagePage: 0xff00, usage: 2 }] });
 root = await frame.untilChooser();
 assert.equal(root.all().filter((e) => e.tagName === "input").length, 0, "usage filter must match a top-level collection usage");
 escape(frame);
@@ -83,7 +83,7 @@ assert.deepEqual(await pending, []);
 log("exclusionFilters and usage filters narrow the list");
 
 frame.gesture();
-pending = hid.requestDevice({ filters: GOGO });
+pending = hid.requestDevice({ filters: TEST_FILTER });
 root = await frame.untilChooser();
 const rowCount = () => frame.chooser().all().filter((e) => e.tagName === "label").length;
 assert.equal(rowCount(), 3);
@@ -98,7 +98,7 @@ assert.deepEqual(await pending, []);
 log("chooser follows hot-plug");
 
 frame.gesture();
-pending = hid.requestDevice({ filters: GOGO });
+pending = hid.requestDevice({ filters: TEST_FILTER });
 await frame.untilChooser();
 const firstBox = () => frame.chooser().all().find((e) => e.tagName === "input");
 firstBox().checked = true;
@@ -116,7 +116,7 @@ assert.deepEqual(await pending, []);
 log("the chooser ignores clicks for 500 ms after it appears or is raised again");
 
 frame.gesture();
-pending = hid.requestDevice({ filters: GOGO });
+pending = hid.requestDevice({ filters: TEST_FILTER });
 await frame.untilChooser();
 frame.window.document.fullscreenElement = {};
 frame.window.dispatchWindow("fullscreenchange", {});
@@ -128,14 +128,14 @@ log("a page going fullscreen closes the chooser");
 const hostile = makeFrame(worker);
 hostile.window.addEventListener("beforetoggle", (event) => event.newState === "open" && event.preventDefault(), true);
 hostile.gesture();
-assert.deepEqual(await hostile.navigator.hid.requestDevice({ filters: GOGO }), [], "a page that cancels the chooser's popover gets no chooser and no devices");
+assert.deepEqual(await hostile.navigator.hid.requestDevice({ filters: TEST_FILTER }), [], "a page that cancels the chooser's popover gets no chooser and no devices");
 assert.equal(hostile.chooser(), undefined);
 log("a chooser whose popover cannot open closes instead of showing unprotected");
 
-const [device] = await pick(frame, GOGO, "GoGo Board 7");
+const [device] = await pick(frame, TEST_FILTER, "Test Board");
 assert.ok(device instanceof frame.window.HIDDevice);
-assert.equal(device.vendorId, 0x461);
-assert.equal(device.productName, "GoGo Board 7");
+assert.equal(device.vendorId, 0x1209);
+assert.equal(device.productName, "Test Board");
 assert.equal(device.collections[0].usagePage, 0xff00);
 assert.equal(Object.isFrozen(device.collections[0]), true);
 assert.equal("serialNumber" in device, false);
@@ -224,7 +224,7 @@ const embedded = makeFrame(worker, { top: "https://evil.example" });
 const thirdParty = makeFrame(worker, { origin: "https://ads.example", top: ORIGIN });
 for (const f of [embedded, thirdParty]) {
   assert.equal((await rejection(f.navigator.hid.getDevices())).name, "SecurityError");
-  assert.equal((await rejection(f.navigator.hid.requestDevice({ filters: GOGO }))).name, "SecurityError");
+  assert.equal((await rejection(f.navigator.hid.requestDevice({ filters: TEST_FILTER }))).name, "SecurityError");
   assert.equal(f.chooser(), undefined);
 }
 const leaked = [];
@@ -273,12 +273,12 @@ worker.natives[0].postMessage({ id: 9005, op: "__unplug", device: "100016009" })
 for (let i = 0; i < 50 && !viaAttr; i++) await sleep(10);
 assert.ok(viaAttr, "ondisconnect fires");
 worker.natives[0].postMessage({ id: 9006, op: "__plug", device: "100016009" });
-assert.equal((await heardByListener).device.productName, "GoGo Board 7");
-assert.equal((await heardByHandler).device.productName, "GoGo Board 7");
+assert.equal((await heardByListener).device.productName, "Test Board");
+assert.equal((await heardByHandler).device.productName, "Test Board");
 await sleep(50);
 log("a page that only listens for connect, by listener or by onconnect, hears the replug");
 
-const [bare] = await pick(frame, GOGO, "Serial-less");
+const [bare] = await pick(frame, TEST_FILTER, "Serial-less");
 assert.equal((await worker.popup({ type: "grants" }))[0].devices.find((d) => d.name === "Serial-less Board").remembered, false);
 assert.ok(JSON.stringify(worker.store.session).includes("fake3"));
 worker.natives[0].postMessage({ id: 9007, op: "__unplug", device: "fake3" });
@@ -299,29 +299,29 @@ await sleep(50);
 assert.equal(device2.opened, false, "forget closes the device in sibling frames of the origin");
 log("forget() revokes the grant everywhere");
 
-const [unpluggedBoard] = await pick(frame, GOGO, "GoGo Board 7");
+const [unpluggedBoard] = await pick(frame, TEST_FILTER, "Test Board");
 const leaving = nextEvent(hid, "disconnect");
 worker.natives[0].postMessage({ id: 9009, op: "__unplug", device: "100016009" });
 await leaving;
 await unpluggedBoard.forget();
-assert.ok(!(await worker.popup({ type: "grants" })).some((site) => site.devices.some((d) => d.name === "GoGo Board 7")));
+assert.ok(!(await worker.popup({ type: "grants" })).some((site) => site.devices.some((d) => d.name === "Test Board")));
 worker.natives[0].postMessage({ id: 9010, op: "__plug", device: "100016009" });
 await sleep(100);
 assert.ok(!(await hid.getDevices()).includes(unpluggedBoard), "the forgotten device stays forgotten after replug");
 log("forget() on an unplugged device resolves and removes the grant");
 
-const [again] = await pick(frame, GOGO, "GoGo Board 7");
+const [again] = await pick(frame, TEST_FILTER, "Test Board");
 assert.strictEqual(again, device);
 await again.open();
 list = await worker.popup({ type: "grants" });
-const entry = list[0].devices.find((d) => d.name === "GoGo Board 7");
+const entry = list[0].devices.find((d) => d.name === "Test Board");
 await worker.popup({ type: "revoke", origin: list[0].origin, key: entry.key });
 await sleep(50);
 assert.equal(again.opened, false);
 assert.ok(!(await hid.getDevices()).includes(again));
 log("popup Remove revokes, closes, and the page notices");
 
-const [crashing] = await pick(frame, GOGO, "GoGo Board 7");
+const [crashing] = await pick(frame, TEST_FILTER, "Test Board");
 await crashing.open();
 const crashed = nextEvent(hid, "disconnect");
 const restored = nextEvent(hid, "connect");
@@ -347,14 +347,14 @@ const grantKeyOf = async (name) => {
 await ask(worker.natives.at(-1), { op: "__slow", ms: 150 });
 const revokedOpen = crashing.open();
 await sleep(50);
-await worker.popup({ type: "revoke", ...(await grantKeyOf("GoGo Board 7")) });
+await worker.popup({ type: "revoke", ...(await grantKeyOf("Test Board")) });
 assert.equal((await rejection(revokedOpen)).name, "NotFoundError", "a grant revoked during open() fails the open");
 assert.equal(crashing.opened, false);
 await sleep(50);
 assert.ok(!(await hostOpened(worker)).includes(BOARD), "the host closes the device nobody holds");
 log("revoking while open() waits for the host rejects the open and closes the device");
 
-await pick(frame, GOGO, "GoGo Board 7");
+await pick(frame, TEST_FILTER, "Test Board");
 const doomed = makeFrame(worker);
 const [doomedDevice] = await doomed.navigator.hid.getDevices();
 doomedDevice.open();
@@ -378,7 +378,7 @@ log("host disconnected after the last frame left; exit code 0");
 
 worker.stop();
 
-const unplugged = { vendorId: 0x461, productId: 0x20, productName: "Unplugged Board", serialNumber: "", deviceId: "gone1" };
+const unplugged = { vendorId: 0x1209, productId: 0x0001, productName: "Unplugged Board", serialNumber: "", deviceId: "gone1" };
 const stale = makeWorker(FAKE, { timeScale: 1000, session: { sessionGrants: { [ORIGIN]: [unplugged] } } });
 assert.equal((await stale.popup({ type: "grants" }))[0].devices[0].name, "Unplugged Board");
 await makeFrame(stale).navigator.hid.getDevices();
@@ -388,7 +388,7 @@ log("a session grant for a device unplugged while the host was stopped ends when
 
 const w8 = makeWorker(FAKE, { timeScale: 1000 });
 const page8 = makeFrame(w8);
-const [kept] = await pick(page8, GOGO, "GoGo Board 7");
+const [kept] = await pick(page8, TEST_FILTER, "Test Board");
 await kept.open();
 page8.workerStopped();
 await sleep(100);
@@ -410,7 +410,7 @@ log("a device the restarted worker cannot reopen gets disconnect and opened=fals
 
 const w9 = makeWorker(FAKE, { timeScale: 1000 });
 const page9 = makeFrame(w9);
-const [remembered] = await pick(page9, GOGO, "GoGo Board 7");
+const [remembered] = await pick(page9, TEST_FILTER, "Test Board");
 assert.equal(Object.keys(w9.store.local.grants ?? {}).length, 1);
 const restarted = makeWorker(FAKE, { timeScale: 1000, local: w9.store.local });
 page9.workerStopped(restarted);
@@ -424,7 +424,7 @@ log("forget() on a freshly restarted worker still removes the remembered grant")
 const lonely = makeWorker("/nonexistent/webhid-for-search-host");
 const f = makeFrame(lonely);
 assert.deepEqual(await f.navigator.hid.getDevices(), []);
-const missing = await rejection(f.navigator.hid.requestDevice({ filters: GOGO }));
+const missing = await rejection(f.navigator.hid.requestDevice({ filters: TEST_FILTER }));
 assert.equal(missing.name, "NotFoundError");
 assert.match(missing.message, /brew install --cask momepp\/tap\/webhid-for-search/);
 log("host missing: getDevices() -> [], requestDevice() -> NotFoundError with the install command");
