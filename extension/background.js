@@ -207,14 +207,8 @@ async function deviceAdded(info) {
 
 async function deviceRemoved(id) {
   await loaded;
-  const info = devices.get(id);
-  if (!info) return;
-  devices.delete(id);
-  openers.delete(id);
-  for (const frame of frames) {
-    frame.opened.delete(id);
-    if (frame.origin && isGranted(frame.origin, info)) frame.port.postMessage({ event: "disconnect", device: id });
-  }
+  if (!devices.has(id)) return;
+  detach(id);
   updateChoosers();
 
   let changed = false;
@@ -226,6 +220,16 @@ async function deviceRemoved(id) {
     else grants.delete(origin);
   }
   if (changed) await persistGrants();
+}
+
+function detach(id) {
+  const info = devices.get(id);
+  devices.delete(id);
+  openers.delete(id);
+  for (const frame of frames) {
+    frame.opened.delete(id);
+    if (frame.origin && isGranted(frame.origin, info)) frame.port.postMessage({ event: "disconnect", device: id });
+  }
 }
 
 function updateChoosers() {
@@ -245,17 +249,7 @@ function onHostGone(connection, reason) {
     : hostMissing(reason);
   for (const waiter of connection.pending.values()) waiter.reject(failure);
   connection.pending.clear();
-  for (const id of [...devices.keys()]) deviceRemovedByCrash(id);
-}
-
-function deviceRemovedByCrash(id) {
-  const info = devices.get(id);
-  devices.delete(id);
-  openers.delete(id);
-  for (const frame of frames) {
-    frame.opened.delete(id);
-    if (info && frame.origin && isGranted(frame.origin, info)) frame.port.postMessage({ event: "disconnect", device: id });
-  }
+  for (const id of [...devices.keys()]) detach(id);
 }
 
 function disconnectHost() {
@@ -382,7 +376,6 @@ async function release(frame, id) {
 }
 
 async function onFrameMessage(frame, message) {
-  if (message?.ping) return;
   try {
     if (!Object.hasOwn(operations, message?.op)) throw new Failure("TypeError", "unknown operation");
     const value = await operations[message.op](frame, message);
