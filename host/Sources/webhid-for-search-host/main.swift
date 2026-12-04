@@ -9,7 +9,9 @@ func fail(_ message: String) -> Never {
 }
 
 if CommandLine.arguments.count > 1, ["--register", "--unregister"].contains(CommandLine.arguments[1]) {
-    let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
+    // Homebrew runs cask steps with HOME inside its sandbox; the account's real home is in the user database.
+    guard let account = getpwuid(getuid()), let dir = account.pointee.pw_dir else { fail("cannot find the home folder") }
+    let home = String(cString: dir)
     do {
         if CommandLine.arguments[1] == "--register" {
             guard let hostPath = Registration.invocationPath(
