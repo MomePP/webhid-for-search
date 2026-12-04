@@ -157,6 +157,19 @@ private let keyboardPlusVendor: [UInt8] = {
         #expect(item.logicalMinimum == -127 && item.logicalMaximum == 127)
     }
 
+    @Test func oversizeReportsAreCappedInsteadOfTrapping() throws {
+        let descriptor: [UInt8] = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,
+            0x77, 0xFF, 0xFF, 0xFF, 0xFF, 0x97, 0xFF, 0xFF, 0xFF, 0xFF,
+            0x09, 0x02, 0x81, 0x02, 0x81, 0x02,
+            0x75, 0x08, 0x97, 0xA0, 0x86, 0x01, 0x00, 0x09, 0x03, 0x91, 0x02,
+            0xC0,
+        ]
+        let profile = try DeviceProfile(descriptor: descriptor)
+        #expect(profile.maxPayloadBytes(.input) == ParsedDescriptor.maxReportBytes, "2^32-1 bits times 2^32-1, twice")
+        #expect(profile.maxPayloadBytes(.output) == ParsedDescriptor.maxReportBytes, "100000 bytes")
+    }
+
     @Test func truncatedDescriptorIsRejected() {
         #expect(throws: DescriptorError.self) { try ParsedDescriptor([0x06, 0x00]) }
     }

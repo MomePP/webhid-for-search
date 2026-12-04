@@ -113,6 +113,10 @@ Input Monitoring for it.
 - `receive`: buffer of max feature size + 1. Report id 0: read into
   `buf + 1`, `buf[0] = 0`. Otherwise read into `buf` (id included). Return
   the bytes read, id byte first.
+- Report sizes come from the descriptor's Report Size × Report Count sums,
+  computed in 64 bits and capped at 65535 bytes per report as Chromium does,
+  so a malformed descriptor cannot crash the host or make it allocate a huge
+  input or feature buffer.
 
 ## Extension
 

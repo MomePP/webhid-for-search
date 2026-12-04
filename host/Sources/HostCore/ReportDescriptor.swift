@@ -15,6 +15,9 @@ public enum DescriptorError: Error, Equatable {
 }
 
 public struct ParsedDescriptor: Sendable, Equatable {
+    /// As in Chromium: no report counts as longer than this, whatever its descriptor claims.
+    public static let maxReportBytes = 0xFFFF
+
     public let collections: [HIDCollectionInfo]
     public let usesReportIds: Bool
     public let reportBits: [ReportKey: Int]
@@ -214,7 +217,9 @@ private struct Parser {
         for index in ancestors.indices {
             ancestors[index].append(reportItem, kind: kind, reportId: Int(global.reportId))
         }
-        reportBits[ReportKey(kind, global.reportId), default: 0] += global.reportSize * global.reportCount
+        let key = ReportKey(kind, global.reportId)
+        let bits = UInt64(reportBits[key] ?? 0) + UInt64(global.reportSize) * UInt64(global.reportCount)
+        reportBits[key] = Int(min(bits, UInt64(ParsedDescriptor.maxReportBytes * 8)))
     }
 
     private func makeReportItem(flags: UInt32) -> HIDReportItem {
