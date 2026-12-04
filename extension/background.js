@@ -3,6 +3,8 @@
 const HOST_NAME = "dev.momepp.webhid_for_search";
 const INSTALL_COMMAND = "brew install --cask momepp/tap/webhid-for-search";
 const HOST_IDLE_MS = 30_000;
+const RESTART_FIRST_MS = 1_000;
+const RESTART_MAX_MS = 60_000;
 
 class Failure extends Error {
   constructor(name, message) {
@@ -131,6 +133,10 @@ const frames = new Set();
 
 let host = null;
 let idleTimer;
+let restartTimer;
+let restartDelay = 0;
+/** @type {Set<object>|null} frames told that a crashed host's devices disconnected, owed a connect when they return */
+let owedConnect = null;
 
 const hostMissing = (reason) =>
   new Failure(
@@ -146,14 +152,21 @@ function ensureHost() {
   } catch (failure) {
     return Promise.reject(hostMissing(failure.message));
   }
-  const connection = { port, pending: new Map(), nextId: 1, listed: false, ready: null };
+  const connection = { port, pending: new Map(), nextId: 1, listed: false, ready: null, started: Date.now() };
   host = connection;
   port.onMessage.addListener((message) => onHostMessage(connection, message));
   port.onDisconnect.addListener(() => onHostGone(connection, chrome.runtime.lastError?.message));
-  connection.ready = hostRequest(connection, { op: "list" }).then(({ devices: listed }) => {
+  connection.ready = hostRequest(connection, { op: "list" }).then(async ({ devices: listed }) => {
     connection.listed = true;
     devices.clear();
     for (const info of listed) devices.set(info.id, info);
+    await loaded;
+    const owed = owedConnect;
+    owedConnect = null;
+    for (const frame of owed ?? []) {
+      if (!frames.has(frame)) continue;
+      for (const info of listed) if (isGranted(frame.origin, info)) post(frame, { event: "connect", device: describe(info) });
+    }
   });
   connection.ready.catch(() => {});
   return connection.ready;
@@ -250,6 +263,14 @@ function onHostGone(connection, reason) {
   for (const waiter of connection.pending.values()) waiter.reject(failure);
   connection.pending.clear();
   for (const id of [...devices.keys()]) detach(id);
+  if (connection.listed) owedConnect = new Set([...(owedConnect ?? []), ...frames]);
+  if (owedConnect && frames.size > 0) scheduleRestart(connection);
+}
+
+function scheduleRestart(connection) {
+  const quickCrash = restartDelay > 0 && Date.now() - connection.started < RESTART_MAX_MS;
+  restartDelay = quickCrash ? Math.min(restartDelay * 2, RESTART_MAX_MS) : RESTART_FIRST_MS;
+  restartTimer = setTimeout(() => ensureHost().catch(() => {}), restartDelay);
 }
 
 function disconnectHost() {
@@ -270,7 +291,10 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => {
     for (const id of [...frame.opened]) release(frame, id).catch(() => {});
     frames.delete(frame);
-    if (frames.size === 0) idleTimer = setTimeout(disconnectHost, HOST_IDLE_MS);
+    if (frames.size > 0) return;
+    clearTimeout(restartTimer);
+    owedConnect = null;
+    idleTimer = setTimeout(disconnectHost, HOST_IDLE_MS);
   });
 });
 

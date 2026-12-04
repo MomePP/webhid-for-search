@@ -138,6 +138,10 @@ MV3, classic scripts, no build step, no dependencies.
     `connect`/`disconnect` only to frames whose origin holds a grant;
   - host missing (connectNative fails): `getDevices` resolves `[]`,
     `requestDevice` rejects `NotFoundError` with the install command.
+  - host crash: every granted device gets `disconnect`; while frames
+    remain, the worker restarts the host after 1 s, doubling up to 60 s
+    when it keeps crashing, and sends `connect` for each granted device
+    the new host lists to the frames that saw the crash.
 - Action popup: the granted devices per site, each with Remove.
 
 ## Packaging

@@ -230,15 +230,20 @@ log("popup Remove revokes, closes, and the page notices");
 const [crashing] = await pick(frame, GOGO, "GoGo Board 7");
 await crashing.open();
 const crashed = nextEvent(hid, "disconnect");
+const restored = nextEvent(hid, "connect");
 worker.natives[0].child.kill("SIGKILL");
 const ce = await crashed;
 assert.strictEqual(ce.device, crashing);
 assert.equal(crashing.opened, false);
 assert.equal((await rejection(crashing.sendReport(0, new Uint8Array(1)))).name, "InvalidStateError");
 log("host crash -> disconnect and opened=false");
-await sleep(50);
-assert.ok((await hid.getDevices()).includes(crashing), "next call starts a fresh host, grant intact");
-assert.equal(worker.natives.length, 2);
+assert.strictEqual((await restored).device, crashing, "the restarted host brings the device back as connect");
+assert.equal(worker.natives.length, 2, "the worker restarted the host without a page call");
+assert.ok((await hid.getDevices()).includes(crashing), "grant intact");
+await crashing.open();
+await nextEvent(crashing, "inputreport");
+await crashing.close();
+log("the worker restarts a crashed host on its own and the page gets connect, then reopens");
 
 const BOARD = "100016009";
 const grantKeyOf = async (name) => {
