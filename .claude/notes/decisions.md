@@ -8,3 +8,8 @@
 | 2026-12-04 | Extension folder at fixed `~/Library/Application Support/WebHID for Search/extension` | Search derives unpacked ids from the real path and ignores `key`; Homebrew's versioned paths would change the id each upgrade | Extension inside Caskroom/Cellar |
 | 2026-12-04 | Names: repo/cask `webhid-for-search`, host `dev.momepp.webhid_for_search` | Small decision | — |
 | 2026-12-04 | No virtual HID device in tests | `IOHIDUserDeviceCreateWithProperties` fails without `com.apple.developer.hid.virtual.device`; ad-hoc signing with it is SIGKILLed (tried) | — |
+| 2026-12-04 | `requestDevice` cancel resolves `[]` | WebHID spec and Chrome do; first design said NotFoundError | NotFoundError |
+| 2026-12-04 | WebHID only in frames same-origin with the top-level page | Approximates the `hid` permissions-policy default `'self'`; stops third-party iframes collecting grants (review finding 5) | Grants per iframe origin |
+| 2026-12-04 | In-page chooser hardened: top-layer popover, a fresh gesture per chooser, 500 ms click guard | Search has one window, so an extension-owned chooser window is uncertain (review finding 4) | `chrome.windows.create` popup chooser |
+| 2026-12-04 | Cask cleans up in `uninstall_postflight`, not `uninstall delete:` | `delete` runs as root and, on upgrade, removes the extension before the artifact is moved back (review finding 1) | `uninstall delete:` |
+| 2026-12-04 | Oversize reports clamped to 65535 bytes | The host must not trap on any descriptor on the Mac; Chromium ignores such reports instead, no user-visible difference | Ignoring them as Chromium does |
