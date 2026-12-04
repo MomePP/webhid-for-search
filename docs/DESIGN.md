@@ -189,12 +189,20 @@ Release asset `webhid-for-search-<version>.zip`: `webhid-for-search-host`
   never changes, because Search derives an unpacked extension's id from
   SHA-256 of its real path (`Crx.unpackedID`: first 16 bytes, each nibble
   as `a`+n) and ignores the manifest `key`;
-- `postflight`: remove the quarantine flag from the binary (ad-hoc signed),
-  compute the id, write
+- `postflight_steps`: run `webhid-for-search-host --register`. The host
+  computes the id from the real path of that folder and writes
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.momepp.webhid_for_search.json`
-  with `allowed_origins: ["chrome-extension://<id>/"]` and `path` =
-  `$(brew --prefix)/bin/webhid-for-search-host`;
-- `uninstall delete:` that JSON and the extension folder.
+  with `allowed_origins: ["chrome-extension://<id>/"]` and `path` = the
+  path it was invoked by, made absolute without resolving symlinks
+  (`$(brew --prefix)/bin/webhid-for-search-host`, so upgrades keep
+  working). The host does this itself because a cask's declarative steps
+  cannot compute the id, and Homebrew 7 deprecates Ruby `postflight`;
+- `uninstall_preflight_steps`: run `webhid-for-search-host --unregister`,
+  which deletes that JSON;
+- `uninstall delete:` the extension folder.
+
+There is no quarantine step. Search starts the quarantined, ad-hoc signed
+host without it.
 
 The user loads the folder once in Search › Settings › Extensions › Load
 Unpacked. After an upgrade, Reload there picks up the new extension.
