@@ -167,6 +167,7 @@ function ensureHost() {
       if (!frames.has(frame)) continue;
       for (const info of listed) if (isGranted(frame.origin, info)) post(frame, { event: "connect", device: describe(info) });
     }
+    await dropSessionGrants((deviceId) => !devices.has(deviceId));
   });
   connection.ready.catch(() => {});
   return connection.ready;
@@ -223,10 +224,14 @@ async function deviceRemoved(id) {
   if (!devices.has(id)) return;
   detach(id);
   updateChoosers();
+  await dropSessionGrants((deviceId) => deviceId === id);
+}
 
+/** Grants without a serial number last one attachment; drop those whose device is gone. */
+async function dropSessionGrants(isGone) {
   let changed = false;
   for (const [origin, list] of grants) {
-    const kept = list.filter((grant) => grant.serialNumber || grant.deviceId !== id);
+    const kept = list.filter((grant) => grant.serialNumber || !isGone(grant.deviceId));
     if (kept.length === list.length) continue;
     changed = true;
     if (kept.length > 0) grants.set(origin, kept);

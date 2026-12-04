@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeWorker, makeFrame } from "./e2e.mjs";
+import { makeWorker, makeFrame, ORIGIN } from "./e2e.mjs";
 
 const FAKE = path.join(path.dirname(fileURLToPath(import.meta.url)), "fake-host.mjs");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -283,6 +283,14 @@ assert.equal(last.exitCode, 0, "host exits cleanly once the last frame is gone")
 log("host disconnected after the last frame left; exit code 0");
 
 worker.stop();
+
+const unplugged = { vendorId: 0x461, productId: 0x20, productName: "Unplugged Board", serialNumber: "", deviceId: "gone1" };
+const stale = makeWorker(FAKE, { timeScale: 1000, session: { sessionGrants: { [ORIGIN]: [unplugged] } } });
+assert.equal((await stale.popup({ type: "grants" }))[0].devices[0].name, "Unplugged Board");
+await makeFrame(stale).navigator.hid.getDevices();
+assert.equal((await stale.popup({ type: "grants" })).length, 0, "the host's fresh list ends the stale grant");
+stale.stop();
+log("a session grant for a device unplugged while the host was stopped ends when the host starts");
 
 const lonely = makeWorker("/nonexistent/webhid-for-search-host");
 const f = makeFrame(lonely);
