@@ -94,7 +94,7 @@ class FakeElement {
   get label() { return this.all().filter((e) => e.tagName === "#text").map((e) => e.text).join(" "); }
 }
 
-export function makeFrame(worker, { active = true, origin = ORIGIN } = {}) {
+export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin } = {}) {
   const listeners = {};
   const documentElement = new FakeElement("html");
   const sandbox = {
@@ -117,7 +117,7 @@ export function makeFrame(worker, { active = true, origin = ORIGIN } = {}) {
       connect: ({ name }) => {
         const mine = new FakePort(name), theirs = new FakePort(name);
         mine.peer = theirs; theirs.peer = mine;
-        theirs.sender = { origin, url: `${origin}/x` };
+        theirs.sender = { origin, url: `${origin}/x`, tab: { url: `${top}/` } };
         ports.push(mine);
         setImmediate(() => worker.listeners.connect.forEach((f) => f(theirs)));
         return mine;

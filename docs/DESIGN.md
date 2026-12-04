@@ -42,6 +42,13 @@ reaches the host except through the worker. The worker takes the origin from
 `port.sender` (never from a message). A grant only comes from a trusted click
 in the bridge's chooser.
 
+WebHID works only in frames whose origin is the top-level page's origin
+(`sender.origin` against the origin of `sender.tab.url`), close to the `hid`
+permissions policy's default `'self'` in Chrome. The worker answers every
+request from any other frame, or from a sender without a tab, with
+`SecurityError` and sends it no events. Grants are keyed by that origin, so a
+third-party iframe never gets a grant of its own.
+
 ## Host protocol
 
 Chrome native messaging framing: 4-byte little-endian length, then UTF-8
