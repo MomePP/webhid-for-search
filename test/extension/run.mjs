@@ -115,6 +115,16 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("the chooser ignores clicks for 500 ms after it appears or is raised again");
 
+frame.gesture();
+pending = hid.requestDevice({ filters: GOGO });
+await frame.untilChooser();
+frame.window.document.fullscreenElement = {};
+frame.window.dispatchWindow("fullscreenchange", {});
+assert.deepEqual(await pending, []);
+frame.window.document.fullscreenElement = null;
+assert.equal(frame.chooser(), undefined);
+log("a page going fullscreen closes the chooser");
+
 const hostile = makeFrame(worker);
 hostile.window.addEventListener("beforetoggle", (event) => event.newState === "open" && event.preventDefault(), true);
 hostile.gesture();

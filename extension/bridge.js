@@ -218,6 +218,7 @@
         this.finish([]);
       }
     };
+    #onFullscreen = () => document.fullscreenElement && this.finish([]);
     #resolve;
     result = new Promise((resolve) => (this.#resolve = resolve));
 
@@ -247,6 +248,7 @@
       this.#guard.observe(this.#host, { attributes: true });
       this.#guard.observe(document, { childList: true, subtree: true });
       window.addEventListener("keydown", this.#onKey, true);
+      window.addEventListener("fullscreenchange", this.#onFullscreen, true);
       this.#undoPageTampering();
 
       this.update(devices);
@@ -317,6 +319,7 @@
     finish(ids) {
       this.#guard.disconnect();
       window.removeEventListener("keydown", this.#onKey, true);
+      window.removeEventListener("fullscreenchange", this.#onFullscreen, true);
       this.#host.remove();
       this.#previousFocus?.focus?.();
       this.#resolve(ids);
