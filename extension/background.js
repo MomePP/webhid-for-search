@@ -126,7 +126,7 @@ const describe = ({ id, vendorId, productId, productName, collections }) => ({ i
 
 /** @type {Map<string, object>} device id -> DeviceInfo as the host reported it */
 const devices = new Map();
-/** @type {Map<string, object>} */
+/** @type {Map<string, {id: string, vendorId: number, productId: number, serialNumber: string}>} */
 const departed = new Map();
 /** @type {Map<string, {frames: Set<object>, opening: Promise<unknown>}>} */
 const openers = new Map();
@@ -244,7 +244,7 @@ async function dropSessionGrants(isGone) {
 function detach(id) {
   const info = devices.get(id);
   devices.delete(id);
-  departed.set(id, info);
+  departed.set(id, { id, vendorId: info.vendorId, productId: info.productId, serialNumber: info.serialNumber });
   openers.delete(id);
   for (const frame of frames) {
     frame.opened.delete(id);
@@ -371,10 +371,7 @@ const operations = {
       await release(frame, info.id);
       throw failure;
     }
-    if (!frames.has(frame) || !devices.has(info.id) || !isGranted(frame.origin, info) || !frame.opened.has(info.id)) {
-      await release(frame, info.id);
-      throw new Failure("NotFoundError", "No such device.");
-    }
+    if (!frame.opened.has(info.id)) throw new Failure("NotFoundError", "No such device.");
   },
 
   async close(frame, { device }) {
