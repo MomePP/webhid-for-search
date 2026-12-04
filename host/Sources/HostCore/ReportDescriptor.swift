@@ -105,6 +105,7 @@ private struct GlobalState {
     var unit = UnitState()
     var reportSize = 0
     var reportCount = 0
+    var reportId: UInt8 = 0
 }
 
 private struct LocalState {
@@ -115,7 +116,6 @@ private struct LocalState {
 
 private struct Parser {
     private var globals = [GlobalState()]
-    private var reportId: UInt8 = 0
     private var usesReportIds = false
     private var local = LocalState()
     private var ancestors: [HIDCollectionInfo] = []
@@ -172,7 +172,7 @@ private struct Parser {
         case 0x6: global.unit = UnitState(data: item.data)
         case 0x7: global.reportSize = Int(item.data)
         case 0x8:
-            reportId = UInt8(truncatingIfNeeded: item.data)
+            global.reportId = UInt8(truncatingIfNeeded: item.data)
             usesReportIds = true
         case 0x9: global.reportCount = Int(item.data)
         case 0xA: globals.append(global)
@@ -212,9 +212,9 @@ private struct Parser {
     private mutating func addReportItem(_ item: ShortItem, kind: ReportKind) {
         let reportItem = makeReportItem(flags: item.data)
         for index in ancestors.indices {
-            ancestors[index].append(reportItem, kind: kind, reportId: Int(reportId))
+            ancestors[index].append(reportItem, kind: kind, reportId: Int(global.reportId))
         }
-        reportBits[ReportKey(kind, reportId), default: 0] += global.reportSize * global.reportCount
+        reportBits[ReportKey(kind, global.reportId), default: 0] += global.reportSize * global.reportCount
     }
 
     private func makeReportItem(flags: UInt32) -> HIDReportItem {
