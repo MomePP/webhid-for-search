@@ -1,0 +1,42 @@
+# WebHID for Search
+
+Search runs on WebKit, which has no WebHID, so sites that talk to USB and Bluetooth gadgets through `navigator.hid` (the GoGo Board's [Code Coach](https://code-coach.gogoboard.org), for one) cannot see them. This adds it back: a small extension gives pages the standard WebHID API, and a small helper program does the actual talking to the device. How it fits together is in [docs/DESIGN.md](docs/DESIGN.md).
+
+## Install
+
+1. In Terminal:
+
+   ```sh
+   brew install --cask momepp/tap/webhid-for-search
+   ```
+
+2. In Search, open Settings › Extensions, choose Load Unpacked, and pick this folder:
+
+   ```
+   ~/Library/Application Support/WebHID for Search/extension
+   ```
+
+   Press ⇧⌘. in the file picker if Finder hides the Library folder. You only do this once. After `brew upgrade`, press Reload next to the extension in Search.
+
+3. Open a site that uses WebHID and connect a device from its own button. Search shows a list of matching devices; tick yours and press Connect.
+
+The toolbar button lists every site you have given access to and lets you take it back with Remove.
+
+## Remove
+
+1. In Search, press Remove next to WebHID for Search in Settings › Extensions.
+2. In Terminal:
+
+   ```sh
+   brew uninstall --zap --cask webhid-for-search
+   ```
+
+## What to expect
+
+- Works on `https://` sites and on `localhost`, in the page and in iframes. Not in web workers.
+- Keyboards, mice, pointers, system controls and security keys (FIDO) are never offered to a page, as in Chrome. A gadget that is both a keyboard and something else shows only the something else.
+- A device with a serial number is remembered, so the site finds it again without asking. One without a serial is remembered only until you unplug it.
+- If another program has the device open exclusively, opening it from a page fails with a network error until that program lets go.
+- The chooser is drawn inside the page (inside the iframe, for a site that asks from one), not as a macOS window. There is no "device in use" indicator.
+- The helper is signed ad hoc, not notarized; the cask clears the quarantine flag so macOS lets it run.
+- macOS only. Search's own extension support needs macOS 15.4 or later.
