@@ -1,6 +1,3 @@
-// MAIN world: defines navigator.hid and the WebHID classes (https://wicg.github.io/webhid/).
-// Everything privileged happens in the bridge (bridge.js) and the worker (background.js); this file only
-// validates arguments, keeps one HIDDevice object per device, and relays over a MessagePort.
 (() => {
   "use strict";
 
@@ -8,8 +5,6 @@
 
   const TAG = "webhid-for-search";
   const PRIVATE = Symbol("private");
-
-  // ---- bridge connection, opened on first use ----
 
   let port = null;
   let nextId = 1;
@@ -43,8 +38,6 @@
     return name === "TypeError" ? new TypeError(message) : new DOMException(message, name);
   }
 
-  // ---- WebIDL-ish helpers ----
-
   function octet(value) {
     const number = Number(value);
     if (!Number.isInteger(number) || number < 0 || number > 255) {
@@ -59,7 +52,6 @@
     return ((Math.trunc(number) % 65536) + 65536) % 65536;
   }
 
-  /** Copies any BufferSource into a fresh ArrayBuffer the page keeps no reference to. */
   function copyBytes(data) {
     const view = ArrayBuffer.isView(data)
       ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
@@ -112,7 +104,6 @@
     return { filters, exclusionFilters };
   }
 
-  // Event handler attributes (onconnect, oninputreport, ...) over addEventListener.
   const eventHandlers = new WeakMap();
   function defineEventHandler(Class, type) {
     Object.defineProperty(Class.prototype, `on${type}`, {
@@ -129,8 +120,6 @@
       },
     });
   }
-
-  // ---- events ----
 
   class HIDConnectionEvent extends Event {
     #device;
@@ -167,9 +156,6 @@
     }
   }
 
-  // ---- devices: one HIDDevice per device id, for the life of the page ----
-
-  /** Per-device mutable state; the public object only exposes getters. */
   const states = new WeakMap();
   const devicesById = new Map();
 
@@ -196,7 +182,6 @@
     return device;
   }
 
-  /** Runs an operation that changes the opened state; only one may be in flight per device. */
   function changeState(device, operation) {
     const state = stateOf(device);
     if (state.busy) {
@@ -310,8 +295,6 @@
     }
   }
   defineEventHandler(HIDDevice, "inputreport");
-
-  // ---- navigator.hid ----
 
   class HID extends EventTarget {
     constructor(token) {

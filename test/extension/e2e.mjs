@@ -1,4 +1,3 @@
-// page.js + bridge.js + background.js in node, with fake chrome.* and DOM, talking to a native host.
 import vm from "node:vm";
 import fs from "node:fs";
 import { spawn } from "node:child_process";

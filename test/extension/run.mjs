@@ -33,7 +33,6 @@ const GOGO = [{ vendorId: 0x461, usagePage: 0xff00 }];
 
 assert.deepEqual(await hid.getDevices(), []);
 
-// --- chooser behaviour ---
 frame.activation(false);
 assert.equal((await rejection(hid.requestDevice({ filters: GOGO }))).name, "SecurityError");
 frame.activation(true);
@@ -67,7 +66,6 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("exclusionFilters and usage filters narrow the list");
 
-// live update while the chooser is open
 pending = hid.requestDevice({ filters: GOGO });
 root = await frame.untilChooser();
 const rowCount = () => frame.chooser().all().filter((e) => e.tagName === "label").length;
@@ -82,7 +80,6 @@ escape(frame);
 assert.deepEqual(await pending, []);
 log("chooser follows hot-plug");
 
-// --- grant, identity, open, input ---
 const [device] = await pick(frame, GOGO, "GoGo Board 7");
 assert.ok(device instanceof frame.window.HIDDevice);
 assert.equal(device.vendorId, 0x461);
@@ -110,7 +107,6 @@ assert.equal(event.data.buffer.byteLength, 63);
 assert.ok(seenListener.length > 0);
 log("grant, same object, open() twice ok, inputreport -> oninputreport and listeners with 63-byte DataView");
 
-// --- sendReport with every BufferSource ---
 const bytes = (e) => [...new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength)];
 const waitEcho = async (send, expected) => {
   const got = [];
@@ -128,7 +124,7 @@ await waitEcho(() => device.sendReport(0, new Uint16Array([0x0201, 0x0403])), [1
 await waitEcho(() => device.sendFeatureReport(0, new Uint8Array([4, 4])), [4, 4]);
 const fresh = new Uint8Array([7, 7]);
 const sending = device.sendReport(0, fresh);
-fresh[0] = 99; // the page mutates its buffer after the call: what was sent must not change
+fresh[0] = 99;
 await sending;
 const feature = await device.receiveFeatureReport(0);
 assert.equal(Object.prototype.toString.call(feature), "[object DataView]");
@@ -141,7 +137,6 @@ for (const [args, name] of [[[300, new Uint8Array(1)], "TypeError"], [[-1, new U
 assert.equal((await rejection(device.receiveFeatureReport(5))).name, "TypeError");
 log("sendReport argument errors");
 
-// --- popup ---
 let list = await worker.popup({ type: "grants" });
 assert.equal(list.length, 1);
 assert.equal(list[0].devices[0].remembered, true);
@@ -149,7 +144,6 @@ assert.equal(Object.keys(worker.store.local.grants ?? {}).length, 1);
 assert.deepEqual(worker.store.session.sessionGrants ?? {}, {});
 log("popup lists the remembered grant; storage.local holds it, storage.session does not");
 
-// --- two frames, refcounted open ---
 const second = makeFrame(worker);
 const [device2] = await second.navigator.hid.getDevices();
 await device2.open();
@@ -164,12 +158,10 @@ assert.equal(seenOn.length, frozen, "closed frame gets no input");
 assert.ok(seen2.length > 0, "other frame keeps its input");
 log("closing in one frame leaves the other open and receiving; the closed frame gets nothing");
 
-// other origin
 const other = makeFrame(worker, { origin: "https://example.org" });
 assert.deepEqual(await other.navigator.hid.getDevices(), []);
 log("another origin has no grant");
 
-// --- unplug / replug (remembered grant) ---
 await device.open();
 const gotDisconnect = nextEvent(hid, "disconnect");
 const gotDisconnect2 = nextEvent(second.navigator.hid, "disconnect");
@@ -188,7 +180,6 @@ assert.strictEqual(cEvent.device, device, "connect carries the same object after
 assert.strictEqual((await hid.getDevices())[0], device);
 log("unplug -> disconnect (opened=false in every frame); replug -> connect; remembered grant survives");
 
-// onconnect/ondisconnect attributes
 let viaAttr = null;
 hid.ondisconnect = (e) => (viaAttr = e);
 worker.natives[0].postMessage({ id: 9005, op: "__unplug", device: "100016009" });
@@ -197,7 +188,6 @@ assert.ok(viaAttr, "ondisconnect fires");
 worker.natives[0].postMessage({ id: 9006, op: "__plug", device: "100016009" });
 await sleep(50);
 
-// --- serial-less device: grant lasts for this attachment only ---
 const [bare] = await pick(frame, GOGO, "Serial-less");
 assert.equal((await worker.popup({ type: "grants" }))[0].devices.find((d) => d.name === "Serial-less Board").remembered, false);
 assert.ok(JSON.stringify(worker.store.session).includes("fake3"));
@@ -209,7 +199,6 @@ await sleep(100);
 assert.ok(!(await hid.getDevices()).includes(bare), "serial-less device needs a new grant after replug");
 log("serial-less grants live in storage.session and end with the attachment");
 
-// --- forget ---
 await device.open();
 await device2.open();
 assert.equal(device2.opened, true);
@@ -220,7 +209,6 @@ await sleep(50);
 assert.equal(device2.opened, false, "forget closes the device in sibling frames of the origin");
 log("forget() revokes the grant everywhere");
 
-// --- popup Remove ---
 const [again] = await pick(frame, GOGO, "GoGo Board 7");
 assert.strictEqual(again, device);
 await again.open();
@@ -232,7 +220,6 @@ assert.equal(again.opened, false);
 assert.ok(!(await hid.getDevices()).includes(again));
 log("popup Remove revokes, closes, and the page notices");
 
-// --- host crash ---
 const [crashing] = await pick(frame, GOGO, "GoGo Board 7");
 await crashing.open();
 const crashed = nextEvent(hid, "disconnect");
@@ -246,7 +233,6 @@ await sleep(50);
 assert.ok((await hid.getDevices()).includes(crashing), "next call starts a fresh host, grant intact");
 assert.equal(worker.natives.length, 2);
 
-// --- host idle shutdown (30 s scaled to 30 ms) ---
 for (const f of [frame, second, other]) f.ports.forEach((p) => p.disconnect());
 await sleep(200);
 const last = worker.natives.at(-1);
@@ -255,7 +241,6 @@ log("host disconnected after the last frame left; exit code 0");
 
 worker.stop();
 
-// --- host missing ---
 const lonely = makeWorker("/nonexistent/webhid-for-search-host");
 const f = makeFrame(lonely);
 assert.deepEqual(await f.navigator.hid.getDevices(), []);

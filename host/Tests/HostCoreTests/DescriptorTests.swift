@@ -20,7 +20,6 @@ private let bootKeyboard: [UInt8] = [
     0xC0,
 ]
 
-/// The same keyboard with report id 1 and a vendor collection with report id 2 in one descriptor.
 private let keyboardPlusVendor: [UInt8] = {
     var keyboard = bootKeyboard
     keyboard.insert(contentsOf: [0x85, 0x01], at: 6)

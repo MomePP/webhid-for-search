@@ -1,6 +1,4 @@
 #!/bin/bash
-# Builds dist/webhid-for-search-<version>.zip: the universal, ad-hoc signed host and the extension folder.
-# Publishes nothing. Run it from the repository root or anywhere else: scripts/release.sh 0.1.0
 set -euo pipefail
 
 version="${1:?usage: scripts/release.sh <version>}"

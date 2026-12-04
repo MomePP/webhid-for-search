@@ -1,5 +1,3 @@
-// Service worker: who may use which device, which frame opened what, and the lifetime of the native host.
-// The origin of a request always comes from the content script's port (`port.sender`), never from a message.
 "use strict";
 
 const HOST_NAME = "dev.momepp.webhid_for_search";
@@ -12,11 +10,6 @@ class Failure extends Error {
     this.name = name;
   }
 }
-
-// ---- grants ----
-//
-// A device with a serial number is remembered across attachments (chrome.storage.local) by vendor id,
-// product id and serial. One without is granted for this attachment only (chrome.storage.session), by device id.
 
 /** @type {Map<string, Array<{vendorId: number, productId: number, productName: string, serialNumber: string, deviceId: string}>>} */
 const grants = new Map();
@@ -97,8 +90,6 @@ function listGrants() {
   }));
 }
 
-// ---- filters (https://wicg.github.io/webhid/#matches-any-filter) ----
-
 function cleanFilters(list) {
   if (!Array.isArray(list)) throw new Failure("TypeError", "filters must be a list");
   return list.map((raw) => {
@@ -129,10 +120,7 @@ function matchesChoice({ filters, exclusionFilters }, info) {
   return included && !exclusionFilters.some((filter) => filterMatches(filter, info));
 }
 
-/** What a page may know about a device. No serial number, no registry id beyond the handle. */
 const describe = ({ id, vendorId, productId, productName, collections }) => ({ id, vendorId, productId, productName, collections });
-
-// ---- the native host, connected while any frame uses WebHID ----
 
 /** @type {Map<string, object>} device id -> DeviceInfo as the host reported it */
 const devices = new Map();
@@ -179,7 +167,6 @@ function hostRequest(connection, fields) {
   });
 }
 
-/** A request to the connected host; the host may have gone since the caller last looked. */
 function hostCall(fields) {
   if (!host) throw new Failure("NetworkError", "The WebHID for Search host is not running.");
   return hostRequest(host, fields);
@@ -230,7 +217,6 @@ async function deviceRemoved(id) {
   }
   updateChoosers();
 
-  // A grant without a serial number only ever covered this attachment.
   let changed = false;
   for (const [origin, list] of grants) {
     const kept = list.filter((grant) => grant.serialNumber || grant.deviceId !== id);
@@ -251,7 +237,6 @@ function updateChoosers() {
   }
 }
 
-/** The host went away on its own (or never started): fail what was waiting and forget what it knew. */
 function onHostGone(connection, reason) {
   if (host !== connection) return;
   host = null;
@@ -281,8 +266,6 @@ function disconnectHost() {
   devices.clear();
   openers.clear();
 }
-
-// ---- frames: one runtime port per frame that uses WebHID ----
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "webhid") return;
@@ -373,7 +356,6 @@ function requireOrigin(frame) {
   if (!frame.origin) throw new Failure("SecurityError", "WebHID is not available to opaque origins.");
 }
 
-/** The device, if this frame's origin may use it and it is attached. */
 async function grantedDevice(frame, id) {
   await loaded;
   requireOrigin(frame);
@@ -389,7 +371,6 @@ function openDevice(frame, id) {
   return info;
 }
 
-/** Drops this frame's claim on a device; the host closes it once nobody holds it. */
 async function release(frame, id) {
   if (!frame.opened.delete(id)) return;
   const holders = openers.get(id);
@@ -410,8 +391,6 @@ async function onFrameMessage(frame, message) {
     frame.port.postMessage({ id: message?.id, ok: false, error: { name: failure.name, message: failure.message } });
   }
 }
-
-// ---- toolbar popup ----
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;

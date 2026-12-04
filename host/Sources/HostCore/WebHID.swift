@@ -14,7 +14,6 @@ public enum HIDUnitSystem: String, Codable, Sendable {
     case reserved
 }
 
-/// WebHID `HIDReportItem`, field for field. `strings` stays empty: resolving string indices needs USB string descriptors.
 public struct HIDReportItem: Codable, Sendable, Equatable {
     public var isAbsolute = false
     public var isArray = false
@@ -98,7 +97,6 @@ public struct HIDCollectionInfo: Codable, Sendable, Equatable {
     }
 }
 
-/// A device as the worker sees it. `serialNumber` identifies remembered grants and never reaches pages.
 public struct DeviceInfo: Codable, Sendable, Equatable {
     public var id: String
     public var vendorId: Int

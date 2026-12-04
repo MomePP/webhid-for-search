@@ -1,6 +1,3 @@
-// ISOLATED world: the only code that both talks to the page and holds chrome.* access.
-// It never forwards a page's claim that the user agreed to anything: a grant is only requested after the
-// user pressed Connect in the chooser below, and the chooser only reacts to trusted input.
 (() => {
   "use strict";
 
@@ -13,8 +10,6 @@
       this.name = name;
     }
   }
-
-  // ---- page side ----
 
   let pagePort = null;
 
@@ -70,8 +65,6 @@
     for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
     return bytes.buffer;
   }
-
-  // ---- worker side, connected on first use ----
 
   let worker = null;
 
@@ -134,8 +127,6 @@
         break;
     }
   }
-
-  // ---- requestDevice ----
 
   let choosing = false;
   let chooser = null;
@@ -201,7 +192,6 @@
 
   const hex4 = (number) => number.toString(16).padStart(4, "0");
 
-  /** A modal device list in a closed shadow root. Only trusted events count. */
   class Chooser {
     #selected = new Set();
     #devices;

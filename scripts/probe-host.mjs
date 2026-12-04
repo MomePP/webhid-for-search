@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Talks native messaging to a built webhid-for-search-host, the way the extension's worker does.
-//
-//   node scripts/probe-host.mjs <host-binary>
-//       prints the device list as JSON
-//   node scripts/probe-host.mjs <host-binary> --open <id> [--send <reportId> <hex>] [--wait <ms>]
-//       opens the device, sends one output report, then prints each input report received
-//       for <ms> (default 1000) as {"reportId": n, "hex": "..."} lines
 import { spawn } from "node:child_process";
 
 const args = process.argv.slice(2);
