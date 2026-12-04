@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { spawn } from "node:child_process";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
-export const ORIGIN = "https://code-coach.gogoboard.org";
+export const ORIGIN = "https://example.com";
 const read = (f) => fs.readFileSync(`${ROOT}/extension/${f}`, "utf8");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

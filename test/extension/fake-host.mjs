@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-const all = JSON.parse(fs.readFileSync(new URL("./gogo-devices.json", import.meta.url)));
+const all = JSON.parse(fs.readFileSync(new URL("./devices.json", import.meta.url)));
 const serialless = { ...all[0], id: "fake3", productName: "Serial-less Board", serialNumber: "" };
 const attached = new Map([...all, serialless].map((d) => [d.id, d]));
 const gone = new Map();

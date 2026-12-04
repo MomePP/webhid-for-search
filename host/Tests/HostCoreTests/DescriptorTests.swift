@@ -1,9 +1,8 @@
 import Testing
 @testable import HostCore
 
-// Byte-for-byte what the GoGo Board 7 firmware sends: TUD_HID_REPORT_DESC_GENERIC_INOUT(63) and
-// TUD_HID_REPORT_DESC_KEYBOARD() from gogo-firmware/src/usb/gogo-usb-composite.cpp, expanded with TinyUSB's macros.
-private let goGoRawHID: [UInt8] = [
+// TinyUSB's TUD_HID_REPORT_DESC_GENERIC_INOUT(63), expanded: one vendor collection, 63-byte input and output reports.
+private let genericInOut: [UInt8] = [
     0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,
     0x09, 0x02, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x3F, 0x81, 0x02,
     0x09, 0x03, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x3F, 0x91, 0x02,
@@ -23,14 +22,14 @@ private let bootKeyboard: [UInt8] = [
 private let keyboardPlusVendor: [UInt8] = {
     var keyboard = bootKeyboard
     keyboard.insert(contentsOf: [0x85, 0x01], at: 6)
-    var vendor = goGoRawHID
+    var vendor = genericInOut
     vendor.insert(contentsOf: [0x85, 0x02], at: 7)
     return keyboard + vendor
 }()
 
 @Suite struct DescriptorTests {
-    @Test func goGoRawHIDIsOneVendorCollectionWithSixtyThreeByteReports() throws {
-        let profile = try DeviceProfile(descriptor: goGoRawHID)
+    @Test func genericInOutIsOneVendorCollectionWithSixtyThreeByteReports() throws {
+        let profile = try DeviceProfile(descriptor: genericInOut)
 
         #expect(profile.isListable)
         #expect(!profile.usesReportIds)
