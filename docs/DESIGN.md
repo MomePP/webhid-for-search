@@ -5,8 +5,7 @@ browser, which runs on WebKit and has no WebHID. A Chrome MV3 extension
 supplies the page API; a small Swift native messaging host does the device
 I/O with IOKit. A Homebrew cask installs and removes both.
 
-First target: `code-coach.gogoboard.org` (GoGo Board 7). It uses
-`getDevices`, `requestDevice` with `vendorId`/`productId`/`usagePage`
+The first site it targeted uses `getDevices`, `requestDevice` with `vendorId`/`productId`/`usagePage`
 filters, `connect`/`disconnect` events, `collections[].usagePage`, `open`,
 `close`, `opened`, `productName`, `vendorId`, `productId`,
 `sendReport(0, data)` and `inputreport`. The rest of the WebHID API is

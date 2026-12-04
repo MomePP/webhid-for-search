@@ -1,6 +1,6 @@
 # WebHID for Search
 
-Search runs on WebKit, which has no WebHID, so sites that talk to USB and Bluetooth gadgets through `navigator.hid` (the GoGo Board's [Code Coach](https://code-coach.gogoboard.org), for one) cannot see them. This adds it back: a small extension gives pages the standard WebHID API, and a small helper program does the actual talking to the device. How it fits together is in [docs/DESIGN.md](docs/DESIGN.md).
+Search runs on WebKit, which has no WebHID, so sites that talk to USB and Bluetooth gadgets through `navigator.hid` cannot see them. This adds it back: a small extension gives pages the standard WebHID API, and a small helper program does the actual talking to the device. How it fits together is in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Install
 
