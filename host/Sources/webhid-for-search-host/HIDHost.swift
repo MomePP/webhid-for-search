@@ -116,7 +116,7 @@ final class HIDHost {
         guard result == kIOReturnSuccess else { throw Self.failure(result, "open") }
 
         // With report ids the callback buffer starts with the id byte.
-        let buffer = InputBuffer(capacity: device.profile.maxReportBytes(.input) + (device.profile.usesReportIds ? 1 : 0))
+        let buffer = InputBuffer(capacity: device.profile.maxPayloadBytes(.input) + (device.profile.usesReportIds ? 1 : 0))
         IOHIDDeviceRegisterInputReportCallback(device.hid, buffer.pointer, buffer.capacity, { context, _, _, _, _, report, length in
             guard let context else { return }
             let device = Unmanaged<Device>.fromOpaque(context).takeUnretainedValue()
@@ -158,7 +158,7 @@ final class HIDHost {
         guard device.input != nil else { throw HIDFailure(.invalidState, "device is not open") }
         guard device.profile.permits(.feature, reportId) else { throw HIDFailure(.notAllowed, "report \(reportId) is not available") }
 
-        var buffer = [UInt8](repeating: 0, count: device.profile.maxReportBytes(.feature) + 1)
+        var buffer = [UInt8](repeating: 0, count: device.profile.maxPayloadBytes(.feature) + 1)
         // Report id 0 comes back without an id byte; give it room in front and put the 0 there.
         let skip = reportId == 0 ? 1 : 0
         var length = buffer.count - skip

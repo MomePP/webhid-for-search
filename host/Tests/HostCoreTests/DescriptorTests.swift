@@ -54,9 +54,9 @@ private let keyboardPlusVendor: [UInt8] = {
         #expect(output.reportSize == 8 && output.reportCount == 63)
         #expect(collection.featureReports.isEmpty)
 
-        #expect(profile.maxReportBytes(.input) == 63)
-        #expect(profile.maxReportBytes(.output) == 63)
-        #expect(profile.maxReportBytes(.feature) == 0)
+        #expect(profile.maxPayloadBytes(.input) == 63)
+        #expect(profile.maxPayloadBytes(.output) == 63)
+        #expect(profile.maxPayloadBytes(.feature) == 0)
         #expect(profile.permits(.input, 0) && profile.permits(.output, 0))
         #expect(!profile.permits(.output, 1), "this device declares no report id 1")
         #expect(!profile.permits(.feature, 0))
@@ -75,7 +75,7 @@ private let keyboardPlusVendor: [UInt8] = {
         #expect(profile.permits(.input, 2))
         #expect(profile.permits(.output, 2))
         #expect(!profile.permits(.output, 0), "report id 0 names no report once ids are in use")
-        #expect(profile.maxReportBytes(.input) == 63)
+        #expect(profile.maxPayloadBytes(.input) == 63)
     }
 
     @Test func aKeyboardAloneIsNotListable() throws {

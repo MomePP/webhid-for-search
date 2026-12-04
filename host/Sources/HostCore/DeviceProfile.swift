@@ -39,7 +39,7 @@ public struct DeviceProfile: Sendable, Equatable {
         permitted.contains(ReportKey(kind, reportId))
     }
 
-    public func maxReportBytes(_ kind: ReportKind) -> Int {
+    public func maxPayloadBytes(_ kind: ReportKind) -> Int {
         reportBits.lazy.filter { $0.key.kind == kind }.map { ($0.value + 7) / 8 }.max() ?? 0
     }
 
