@@ -28,7 +28,7 @@ The toolbar button lists every site you have given access to and lets you take i
 2. In Terminal:
 
    ```sh
-   brew uninstall --zap --cask webhid-for-search
+   brew uninstall --cask webhid-for-search
    ```
 
 ## What to expect
