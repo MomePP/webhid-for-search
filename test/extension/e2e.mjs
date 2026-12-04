@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { spawn } from "node:child_process";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
-const ORIGIN = "https://code-coach.gogoboard.org";
+export const ORIGIN = "https://code-coach.gogoboard.org";
 const read = (f) => fs.readFileSync(`${ROOT}/extension/${f}`, "utf8");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -52,9 +52,9 @@ function nativePort(hostPath, chrome) {
   return port;
 }
 
-export function makeWorker(hostPath, { timeScale = 1 } = {}) {
+export function makeWorker(hostPath, { timeScale = 1, session = {} } = {}) {
   const listeners = { connect: [], message: [] };
-  const store = { local: {}, session: {} };
+  const store = { local: {}, session: structuredClone(session) };
   const area = (o) => ({
     get: async (k) => (k in o ? { [k]: structuredClone(o[k]) } : {}),
     set: async (v) => { Object.assign(o, structuredClone(v)); },

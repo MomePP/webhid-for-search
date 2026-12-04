@@ -131,7 +131,8 @@ MV3, classic scripts, no build step, no dependencies.
   - grants: devices with a serial number are remembered in
     `chrome.storage.local` by vendor id, product id and serial; devices
     without one are granted for that attachment only (`chrome.storage.session`,
-    by device id);
+    by device id), and the grant ends when the host reports the device
+    removed or starts without it in its list;
   - opens the host device on the first `open` from any frame and closes it
     after the last frame closes it or goes away;
   - sends `input` only to the frames that opened the device, and
