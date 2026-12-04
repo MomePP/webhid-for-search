@@ -235,6 +235,10 @@ await device.open();
 const gotDisconnect = nextEvent(hid, "disconnect");
 const openedInListener = [];
 hid.addEventListener("disconnect", (e) => openedInListener.push(e.device.opened));
+let closedInListener;
+hid.addEventListener("disconnect", (e) => {
+  closedInListener = e.device.close().then(() => "resolved", (err) => err.name);
+});
 const gotDisconnect2 = nextEvent(second.navigator.hid, "disconnect");
 worker.natives[0].postMessage({ id: 9003, op: "__unplug", device: "100016009" });
 const dEvent = await gotDisconnect;
@@ -242,6 +246,7 @@ await gotDisconnect2;
 assert.ok(dEvent instanceof frame.window.HIDConnectionEvent);
 assert.strictEqual(dEvent.device, device, "disconnect carries the same object");
 assert.deepEqual(openedInListener, [true], "opened is still true inside the disconnect listener, as in Chrome");
+assert.equal(await closedInListener, "resolved", "close() inside a disconnect listener resolves");
 assert.equal(device.opened, false);
 assert.equal(device2.opened, false);
 assert.deepEqual(await hid.getDevices(), []);
