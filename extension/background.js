@@ -375,6 +375,9 @@ const operations = {
   },
 
   async close(frame, { device }) {
+    await loaded;
+    await ensureHost();
+    if (!devices.has(device)) return;
     const info = await grantedDevice(frame, device);
     await release(frame, info.id);
   },

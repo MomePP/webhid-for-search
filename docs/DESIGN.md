@@ -136,7 +136,8 @@ MV3, classic scripts, no build step, no dependencies.
   frame and starts the host so the page hears plugs and unplugs. When the
   worker stops and the bridge's port closes, the page reopens the devices it
   had open over a new connection; one it cannot reopen gets `disconnect` and
-  `opened = false`.
+  `opened = false` once the listeners return. `opened` stays `true` while
+  `disconnect` listeners run, as in Chrome; some sites check it in their handler.
 - `bridge.js` checks `navigator.userActivation.isActive` for
   `requestDevice` (`SecurityError` otherwise), shows the chooser in a closed
   shadow root, accepts only `isTrusted` input. Cancel, Escape or a click
