@@ -179,6 +179,12 @@ assert.equal(Object.keys(worker.store.local.grants ?? {}).length, 1);
 assert.deepEqual(worker.store.session.sessionGrants ?? {}, {});
 log("popup lists the remembered grant; storage.local holds it, storage.session does not");
 
+const fromContentScript = { id: "ext", url: `${ORIGIN}/x`, tab: { url: `${ORIGIN}/` } };
+const revokeFromPage = { type: "revoke", origin: list[0].origin, key: list[0].devices[0].key };
+assert.ok(worker.listeners.message.every((f) => f(revokeFromPage, fromContentScript, () => {}) === undefined));
+assert.equal((await worker.popup({ type: "grants" })).length, 1);
+log("popup messages from a content script are ignored");
+
 const second = makeFrame(worker);
 const [device2] = await second.navigator.hid.getDevices();
 await device2.open();
