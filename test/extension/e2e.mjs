@@ -82,12 +82,16 @@ export function makeWorker(hostPath, { timeScale = 1, session = {} } = {}) {
 }
 
 class FakeElement {
-  constructor(tag) { this.tagName = tag; this.children = []; this.attributes = {}; this.listeners = {}; this.style = {}; this.hidden = false; this.checked = false; this.removed = false; }
+  constructor(tag, window) { this.window = window; this.tagName = tag; this.children = []; this.attributes = {}; this.listeners = {}; this.style = {}; this.hidden = false; this.checked = false; this.removed = false; }
   setAttribute(k, v) { this.attributes[k] = String(v); }
   removeAttribute(k) { delete this.attributes[k]; }
   getAttributeNames() { return Object.keys(this.attributes); }
   get isConnected() { return !this.removed; }
-  showPopover() { this.popoverOpen = true; }
+  showPopover() {
+    let cancelled = false;
+    this.window?.dispatchWindow("beforetoggle", { target: this, newState: "open", cancelable: true, preventDefault() { cancelled = true; } });
+    if (!cancelled) this.popoverOpen = true;
+  }
   hidePopover() { this.popoverOpen = false; }
   matches(selector) { return selector === ":popover-open" && Boolean(this.popoverOpen); }
   toggleAttribute(k, on) { if (on) this.attributes[k] = ""; else delete this.attributes[k]; }
@@ -110,7 +114,7 @@ export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin
   const sandbox = {
     console, setInterval, clearInterval, setTimeout, btoa, atob, MessageChannel, Event, EventTarget, DOMException,
     isSecureContext: true, location: { origin },
-    document: { documentElement, createElement: (t) => new FakeElement(t), activeElement: null },
+    document: { documentElement, createElement: (t) => new FakeElement(t, sandbox), activeElement: null },
     performance: { now: () => clock },
     MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
     addEventListener: (t, f) => (listeners[t] ??= []).push(f),
