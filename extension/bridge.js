@@ -2,7 +2,6 @@
   "use strict";
 
   const TAG = "webhid-for-search";
-  const KEEPALIVE_MS = 20_000;
 
   class RemoteError extends Error {
     constructor(name, message) {
@@ -71,17 +70,10 @@
   function workerConnection() {
     if (worker) return worker;
     const port = chrome.runtime.connect({ name: "webhid" });
-    const connection = {
-      port,
-      pending: new Map(),
-      nextId: 1,
-      // A port message resets the worker's idle timer; without it an open but quiet device would lose its worker.
-      keepalive: setInterval(() => port.postMessage({ ping: true }), KEEPALIVE_MS),
-    };
+    const connection = { port, pending: new Map(), nextId: 1 };
     worker = connection;
     port.onMessage.addListener((message) => onWorkerMessage(connection, message));
     port.onDisconnect.addListener(() => {
-      clearInterval(connection.keepalive);
       if (worker === connection) worker = null;
       for (const waiter of connection.pending.values()) {
         waiter.reject(new RemoteError("NetworkError", "The WebHID for Search extension stopped."));

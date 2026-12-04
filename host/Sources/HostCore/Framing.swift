@@ -11,9 +11,7 @@ public enum NativeMessaging {
     }
 }
 
-public struct FramingError: Error, Equatable {
-    public let announcedLength: Int
-}
+public struct FramingError: Error {}
 
 public struct FrameDecoder: Sendable {
     private var buffer: [UInt8] = []
@@ -27,7 +25,7 @@ public struct FrameDecoder: Sendable {
     public mutating func nextFrame() throws -> Data? {
         guard buffer.count >= 4 else { return nil }
         let length = Int(UInt32(buffer[0]) | UInt32(buffer[1]) << 8 | UInt32(buffer[2]) << 16 | UInt32(buffer[3]) << 24)
-        guard length <= NativeMessaging.maxIncomingBytes else { throw FramingError(announcedLength: length) }
+        guard length <= NativeMessaging.maxIncomingBytes else { throw FramingError() }
         guard buffer.count >= 4 + length else { return nil }
         let payload = Data(buffer[4..<4 + length])
         buffer.removeFirst(4 + length)
