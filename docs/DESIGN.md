@@ -68,7 +68,7 @@ Events (host → worker), no `id`:
 
 | event | fields |
 |---|---|
-| `added` | `device: DeviceInfo` |
+| `added` | `device: DeviceInfo` (devices that arrive after the host starts; `list` covers the rest) |
 | `removed` | `device` (id) |
 | `input` | `device`, `reportId`, `data` (without the report id byte) |
 
@@ -91,8 +91,9 @@ report descriptor (`kIOHIDReportDescriptorKey`).
 As Chromium does: collections with usage page FIDO (`0xF1D0`), and Generic
 Desktop (`0x01`) usages Pointer `0x01`, Mouse `0x02`, Keyboard `0x06`, Keypad
 `0x07`, System Control `0x80` are protected. Their reports are removed from
-`collections`; their report ids are refused for `send`/`receive` and dropped
-from `input`. A device left with no unprotected report is not listed. This
+`collections`. `send`/`receive` accept only report ids that an unprotected
+collection declares; `input` with any other id is dropped. A device left with
+no unprotected report is not listed. This
 also means a keyboard interface is never opened, so macOS never asks for
 Input Monitoring for it.
 
@@ -122,8 +123,8 @@ MV3, classic scripts, no build step, no dependencies.
   script and nothing more.
 - `bridge.js` checks `navigator.userActivation.isActive` for
   `requestDevice` (`SecurityError` otherwise), shows the chooser in a closed
-  shadow root, accepts only `isTrusted` input, Escape cancels
-  (`NotFoundError`).
+  shadow root, accepts only `isTrusted` input. Cancel, Escape or a click
+  outside resolves `[]`, as the spec and Chrome do.
 - `background.js`:
   - connects to the host on the first frame that uses WebHID and
     disconnects 30 s after the last such frame goes;

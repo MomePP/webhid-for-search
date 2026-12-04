@@ -152,7 +152,7 @@
       const picked = await chooser.result;
       if (picked.length === 0) {
         if (worker) call("cancelChoose").catch(() => {});
-        throw new RemoteError("NotFoundError", "No device selected.");
+        return [];
       }
       return await call("grant", { devices: picked });
     } finally {
