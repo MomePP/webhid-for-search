@@ -1,0 +1,95 @@
+import CryptoKit
+import Foundation
+
+public enum Registration {
+    public static let hostName = "dev.momepp.webhid_for_search"
+
+    public enum Failure: Error, CustomStringConvertible {
+        case extensionFolderMissing(String)
+
+        public var description: String {
+            switch self {
+            case .extensionFolderMissing(let path):
+                return "extension folder not found: \(path)"
+            }
+        }
+    }
+
+    public static func extensionFolder(home: String) -> String {
+        home + "/Library/Application Support/WebHID for Search/extension"
+    }
+
+    public static func manifestPath(home: String) -> String {
+        chromiumFolder(home: home) + "/NativeMessagingHosts/\(hostName).json"
+    }
+
+    /// Search reads `Chromium/NativeMessagingHosts` as well as Chrome's folder.
+    static func chromiumFolder(home: String) -> String {
+        home + "/Library/Application Support/Chromium"
+    }
+
+    /// Search's id for an unpacked extension: SHA-256 of the folder's real path, first 16 bytes, each byte as
+    /// two nibbles (high first), each nibble `n` as the letter `a`+n.
+    public static func extensionID(forRealPath path: String) -> String {
+        let letters = Array("abcdefghijklmnop".utf8)
+        var id: [UInt8] = []
+        for byte in SHA256.hash(data: Data(path.utf8)).prefix(16) {
+            id.append(letters[Int(byte >> 4)])
+            id.append(letters[Int(byte & 0x0F)])
+        }
+        return String(decoding: id, as: UTF8.self)
+    }
+
+    public static func realPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    public static func manifest(hostPath: String, extensionID: String) throws -> Data {
+        let manifest: [String: Any] = [
+            "name": hostName,
+            "description": "WebHID for Search",
+            "path": hostPath,
+            "type": "stdio",
+            "allowed_origins": ["chrome-extension://\(extensionID)/"],
+        ]
+        return try JSONSerialization.data(
+            withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+    }
+
+    @discardableResult
+    public static func register(home: String, hostPath: String) throws -> (manifestPath: String, extensionID: String) {
+        let folder = extensionFolder(home: home)
+        guard let real = realPath(folder) else { throw Failure.extensionFolderMissing(folder) }
+        let id = extensionID(forRealPath: real)
+        let path = manifestPath(home: home)
+        try FileManager.default.createDirectory(
+            atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try manifest(hostPath: hostPath, extensionID: id).write(to: URL(fileURLWithPath: path), options: .atomic)
+        return (path, id)
+    }
+
+    @discardableResult
+    public static func unregister(home: String) throws -> Bool {
+        let path = manifestPath(home: home)
+        guard FileManager.default.fileExists(atPath: path) else { return false }
+        try FileManager.default.removeItem(atPath: path)
+        let hosts = (path as NSString).deletingLastPathComponent
+        if rmdir(hosts) == 0 { rmdir(chromiumFolder(home: home)) }
+        return true
+    }
+
+    public static func normalizedPath(_ path: String) -> String {
+        let parts = path.split(separator: "/").filter { $0 != "." }
+        return "/" + parts.joined(separator: "/")
+    }
+
+    public static func ownExecutablePath() -> String? {
+        var size: UInt32 = 0
+        _ = _NSGetExecutablePath(nil, &size)
+        var buffer = [CChar](repeating: 0, count: Int(size))
+        guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
+        return normalizedPath(String(cString: buffer))
+    }
+}

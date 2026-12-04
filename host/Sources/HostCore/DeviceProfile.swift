@@ -1,0 +1,53 @@
+import Foundation
+
+/// What the host lets pages see and do with one HID interface, derived from its report descriptor.
+///
+/// Collections Chromium protects (FIDO, and the Generic Desktop pointer, mouse, keyboard, keypad and
+/// system control usages) vanish from `collections`, and their report ids are never permitted.
+public struct DeviceProfile: Sendable, Equatable {
+    public let collections: [HIDCollectionInfo]
+    public let usesReportIds: Bool
+    private let permitted: Set<ReportKey>
+    private let reportBits: [ReportKey: Int]
+
+    public init(descriptor: [UInt8]) throws {
+        let parsed = try ParsedDescriptor(descriptor)
+        let protected = parsed.collections.filter(Self.isProtected)
+        let open = parsed.collections.filter { !Self.isProtected($0) }
+
+        func keys(_ collections: [HIDCollectionInfo]) -> Set<ReportKey> {
+            var keys: Set<ReportKey> = []
+            for collection in collections {
+                for kind in [ReportKind.input, .output, .feature] {
+                    for report in collection.reports(kind) {
+                        keys.insert(ReportKey(kind, UInt8(truncatingIfNeeded: report.reportId)))
+                    }
+                }
+            }
+            return keys
+        }
+
+        collections = open
+        usesReportIds = parsed.usesReportIds
+        permitted = keys(open).subtracting(keys(protected))
+        reportBits = parsed.reportBits
+    }
+
+    public var isListable: Bool { !permitted.isEmpty }
+
+    public func permits(_ kind: ReportKind, _ reportId: UInt8) -> Bool {
+        permitted.contains(ReportKey(kind, reportId))
+    }
+
+    public func maxPayloadBytes(_ kind: ReportKind) -> Int {
+        reportBits.lazy.filter { $0.key.kind == kind }.map { ($0.value + 7) / 8 }.max() ?? 0
+    }
+
+    private static func isProtected(_ collection: HIDCollectionInfo) -> Bool {
+        switch collection.usagePage {
+        case 0xF1D0: true
+        case 0x01: [0x01, 0x02, 0x06, 0x07, 0x80].contains(collection.usage)
+        default: false
+        }
+    }
+}

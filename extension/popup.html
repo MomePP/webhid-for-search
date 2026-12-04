@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WebHID for Search</title>
+<style>
+  :root { color-scheme: light dark; --line: #d2d2d7; --muted: #6e6e73; }
+  @media (prefers-color-scheme: dark) { :root { --line: #48484a; --muted: #98989d; } }
+  body { margin: 0; padding: 12px; width: 320px; font: 13px/1.4 -apple-system, system-ui, sans-serif; }
+  h1 { margin: 0 0 10px; font-size: 14px; }
+  h2 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); }
+  .name { flex: 1; overflow-wrap: anywhere; }
+  .note, #empty { color: var(--muted); }
+  button { font: inherit; }
+</style>
+<h1>Devices sites can use</h1>
+<div id="sites"></div>
+<p id="empty" hidden>No site has been given access to a device.</p>
+<script src="popup.js"></script>
