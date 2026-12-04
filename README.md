@@ -16,7 +16,7 @@ Search runs on WebKit, which has no WebHID, so sites that talk to USB and Blueto
    ~/Library/Application Support/WebHID for Search/extension
    ```
 
-   Press ⇧⌘. in the file picker if Finder hides the Library folder. You only do this once. After `brew upgrade`, press Reload next to the extension in Search.
+   Press ⇧⌘G in the file picker to type the path. You only do this once. After `brew upgrade`, press Reload next to the extension in Search.
 
 3. Open a site that uses WebHID and connect a device from its own button. Search shows a list of matching devices; tick yours and press Connect.
 
