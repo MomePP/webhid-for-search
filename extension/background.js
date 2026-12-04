@@ -126,9 +126,9 @@ const describe = ({ id, vendorId, productId, productName, collections }) => ({ i
 
 /** @type {Map<string, object>} device id -> DeviceInfo as the host reported it */
 const devices = new Map();
-/** @type {Map<string, object>} device id -> DeviceInfo of a device that left, so forget() can still find its grant */
+/** @type {Map<string, object>} */
 const departed = new Map();
-/** @type {Map<string, {frames: Set<object>, opening: Promise<unknown>}>} device id -> the host's open of it and the frames holding it */
+/** @type {Map<string, {frames: Set<object>, opening: Promise<unknown>}>} */
 const openers = new Map();
 /** @type {Set<{port: chrome.runtime.Port, origin: string, opened: Set<string>, choosing: object|null}>} */
 const frames = new Set();
@@ -137,7 +137,7 @@ let host = null;
 let idleTimer;
 let restartTimer;
 let restartDelay = 0;
-/** @type {Set<object>|null} frames told that a crashed host's devices disconnected, owed a connect when they return */
+/** @type {Set<object>|null} */
 let owedConnect = null;
 
 const hostMissing = (reason) =>
@@ -229,7 +229,6 @@ async function deviceRemoved(id) {
   await dropSessionGrants((deviceId) => deviceId === id);
 }
 
-/** Grants without a serial number last one attachment; drop those whose device is gone. */
 async function dropSessionGrants(isGone) {
   let changed = false;
   for (const [origin, list] of grants) {
@@ -313,10 +312,7 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-/**
- * The frame's origin when it matches the top-level page's, as the `hid` permissions policy's default `'self'`
- * allows; otherwise null. Grants are keyed by it.
- */
+/** Only the top-level origin may use `hid` here: the permissions policy's default allowlist is `'self'`. */
 function topLevelOrigin(sender) {
   const origin = sender?.origin;
   if (!origin || origin === "null" || !sender.tab?.url) return null;
@@ -374,7 +370,6 @@ const operations = {
       await release(frame, info.id);
       throw failure;
     }
-    // While the host opened it, the frame may have gone, the device left, or the grant been revoked.
     if (!frames.has(frame) || !devices.has(info.id) || !isGranted(frame.origin, info) || !frame.opened.has(info.id)) {
       await release(frame, info.id);
       throw new Failure("NotFoundError", "No such device.");
