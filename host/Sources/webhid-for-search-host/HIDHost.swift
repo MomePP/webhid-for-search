@@ -141,11 +141,15 @@ final class HIDHost {
         let type = kind == .feature ? kIOHIDReportTypeFeature : kIOHIDReportTypeOutput
 
         // macOS wants the report id in front of the payload unless it is 0.
-        var bytes = reportId != 0 ? [reportId] + data : [UInt8](data)
-        let count = bytes.count
-        bytes.append(0)
-        let result = bytes.withUnsafeBufferPointer {
-            IOHIDDeviceSetReport(device.hid, type, CFIndex(reportId), $0.baseAddress!, count)
+        let bytes = reportId != 0 ? [reportId] + data : [UInt8](data)
+        let result: IOReturn
+        if bytes.isEmpty {
+            var dummy: UInt8 = 0
+            result = IOHIDDeviceSetReport(device.hid, type, CFIndex(reportId), &dummy, 0)
+        } else {
+            result = bytes.withUnsafeBufferPointer {
+                IOHIDDeviceSetReport(device.hid, type, CFIndex(reportId), $0.baseAddress!, bytes.count)
+            }
         }
         guard result == kIOReturnSuccess else { throw Self.failure(result, "send") }
     }
