@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "WebHID for Search",
+  "version": "0.1.0",
+  "description": "Adds WebHID (navigator.hid) to Search through a small native messaging host.",
+  "background": { "service_worker": "background.js" },
+  "permissions": ["nativeMessaging", "storage"],
+  "action": { "default_title": "WebHID for Search", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["page.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ]
+}
