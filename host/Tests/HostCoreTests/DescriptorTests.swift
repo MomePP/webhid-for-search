@@ -126,6 +126,21 @@ private let keyboardPlusVendor: [UInt8] = {
         #expect(items.map(\.reportCount) == [1, 2])
     }
 
+    @Test func reportIdIsRestoredByPop() throws {
+        let descriptor: [UInt8] = [
+            0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,
+            0x75, 0x08, 0x95, 0x01,
+            0x85, 0x01, 0xA4,
+            0x85, 0x02, 0x09, 0x02, 0x81, 0x02,
+            0xB4,
+            0x09, 0x03, 0x81, 0x02,
+            0xC0,
+        ]
+        let reports = try #require(ParsedDescriptor(descriptor).collections.first).inputReports
+        let usagesById = Dictionary(uniqueKeysWithValues: reports.map { ($0.reportId, $0.items.flatMap(\.usages)) })
+        #expect(usagesById == [2: [0xFF00_0002], 1: [0xFF00_0003]])
+    }
+
     @Test func reportsAreVisibleFromEveryEnclosingCollectionAndNegativeLimitsAreSigned() throws {
         let descriptor: [UInt8] = [
             0x06, 0x00, 0xFF, 0x09, 0x01, 0xA1, 0x01,
