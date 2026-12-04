@@ -240,6 +240,17 @@ await sleep(50);
 assert.equal(device2.opened, false, "forget closes the device in sibling frames of the origin");
 log("forget() revokes the grant everywhere");
 
+const [unpluggedBoard] = await pick(frame, GOGO, "GoGo Board 7");
+const leaving = nextEvent(hid, "disconnect");
+worker.natives[0].postMessage({ id: 9009, op: "__unplug", device: "100016009" });
+await leaving;
+await unpluggedBoard.forget();
+assert.ok(!(await worker.popup({ type: "grants" })).some((site) => site.devices.some((d) => d.name === "GoGo Board 7")));
+worker.natives[0].postMessage({ id: 9010, op: "__plug", device: "100016009" });
+await sleep(100);
+assert.ok(!(await hid.getDevices()).includes(unpluggedBoard), "the forgotten device stays forgotten after replug");
+log("forget() on an unplugged device resolves and removes the grant");
+
 const [again] = await pick(frame, GOGO, "GoGo Board 7");
 assert.strictEqual(again, device);
 await again.open();
