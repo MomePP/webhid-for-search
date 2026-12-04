@@ -7,6 +7,8 @@ const gone = new Map();
 const open = new Set();
 let openDelay = 0;
 
+process.stdout.on("error", () => process.exit(0));
+
 function emit(message) {
   const body = Buffer.from(JSON.stringify(message));
   const head = Buffer.alloc(4);

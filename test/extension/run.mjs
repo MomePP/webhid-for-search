@@ -327,6 +327,25 @@ assert.equal((await stale.popup({ type: "grants" })).length, 0, "the host's fres
 stale.stop();
 log("a session grant for a device unplugged while the host was stopped ends when the host starts");
 
+const w8 = makeWorker(FAKE, { timeScale: 1000 });
+const page8 = makeFrame(w8);
+const [kept] = await pick(page8, GOGO, "GoGo Board 7");
+await kept.open();
+page8.workerStopped();
+await sleep(100);
+assert.equal(kept.opened, true, "the page reopened the device on the new worker connection");
+await nextEvent(kept, "inputreport");
+await kept.sendReport(0, new Uint8Array([1]));
+log("a worker restart reopens the page's open devices; input and sendReport carry on");
+const ungranted = makeWorker(FAKE, { timeScale: 1000 });
+const lost = nextEvent(page8.navigator.hid, "disconnect");
+page8.workerStopped(ungranted);
+assert.strictEqual((await lost).device, kept);
+assert.equal(kept.opened, false);
+w8.stop();
+ungranted.stop();
+log("a device the restarted worker cannot reopen gets disconnect and opened=false");
+
 const lonely = makeWorker("/nonexistent/webhid-for-search-host");
 const f = makeFrame(lonely);
 assert.deepEqual(await f.navigator.hid.getDevices(), []);

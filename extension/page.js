@@ -328,9 +328,23 @@
     request("watch").catch(() => {});
   }
 
+  /** The extension's worker stopped and forgot this page: reopen what the page had open and watch again. */
+  function reconnect() {
+    if (watching) request("watch").catch(() => {});
+    for (const device of devicesById.values()) {
+      const state = states.get(device);
+      if (!state.opened) continue;
+      request("open", { device: state.id }).catch(() => {
+        if (!state.opened) return;
+        state.opened = false;
+        hid.dispatchEvent(new HIDConnectionEvent("disconnect", { device }));
+      });
+    }
+  }
+
   function onEvent(message) {
     if (message.event === "reset") {
-      for (const device of devicesById.values()) states.get(device).opened = false;
+      reconnect();
       return;
     }
     if (message.event === "connect") {
