@@ -120,7 +120,8 @@ export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin
         mine.peer = theirs; theirs.peer = mine;
         theirs.sender = { origin, url: `${origin}/x`, tab: { url: `${top}/` } };
         ports.push(mine);
-        setImmediate(() => worker.listeners.connect.forEach((f) => f(theirs)));
+        const target = worker;
+        setImmediate(() => target.listeners.connect.forEach((f) => f(theirs)));
         return mine;
       },
     },
@@ -132,6 +133,8 @@ export function makeFrame(worker, { active = true, origin = ORIGIN, top = origin
   return {
     window: sandbox, navigator: sandbox.navigator, ports, activation: (on) => (sandbox.navigator.userActivation.isActive = on),
     chooser: () => documentElement.children.filter((c) => !c.removed).at(-1)?.shadow,
+    /** The worker's end of every port goes away, as when the service worker stops; later connections reach `next`. */
+    workerStopped(next = worker) { worker = next; ports.filter((p) => !p.closed).forEach((p) => p.peer.disconnect()); },
     async untilChooser() { for (let i = 0; i < 200; i++) { const c = this.chooser(); if (c) return c; await sleep(10); } throw new Error("no chooser"); },
   };
 }
