@@ -275,6 +275,7 @@ function onHostGone(connection, reason) {
 }
 
 function scheduleRestart(connection) {
+  clearTimeout(restartTimer);
   const quickCrash = restartDelay > 0 && Date.now() - connection.started < RESTART_MAX_MS;
   restartDelay = quickCrash ? Math.min(restartDelay * 2, RESTART_MAX_MS) : RESTART_FIRST_MS;
   restartTimer = setTimeout(() => ensureHost().catch(() => {}), restartDelay);
