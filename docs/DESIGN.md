@@ -199,7 +199,10 @@ Release asset `webhid-for-search-<version>.zip`: `webhid-for-search-host`
   cannot compute the id, and Homebrew 7 deprecates Ruby `postflight`;
 - `uninstall_preflight_steps`: run `webhid-for-search-host --unregister`,
   which deletes that JSON;
-- `uninstall delete:` the extension folder.
+- `uninstall rmdir:` the now-empty `WebHID for Search` folder and the
+  `Google/Chrome/NativeMessagingHosts` folders when empty. Not
+  `uninstall delete:`: it runs as root, and on upgrade it would remove the
+  extension before the `artifact` stanza moves it back.
 
 There is no quarantine step. Search starts the quarantined, ad-hoc signed
 host without it.
