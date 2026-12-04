@@ -177,7 +177,7 @@ final class HIDHost {
     }
 
     private static func failure(_ result: IOReturn, _ action: String) -> HIDFailure {
-        let refused = UInt32(bitPattern: result) == 0xE000_02E2 || UInt32(bitPattern: result) == 0xE000_02C1
+        let refused = result == kIOReturnNotPermitted || result == kIOReturnNotPrivileged
         let detail = "\(action) failed (IOKit 0x\(String(UInt32(bitPattern: result), radix: 16)))"
         return refused
             ? HIDFailure(.notAllowed, "macOS refused access (Input Monitoring?): \(detail)")
