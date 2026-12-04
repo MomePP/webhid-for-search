@@ -40,3 +40,11 @@ The toolbar button lists every site you have given access to and lets you take i
 - The chooser is drawn inside the page (inside the iframe, for a site that asks from one), not as a macOS window. There is no "device in use" indicator.
 - The helper is signed ad hoc, not notarized; the cask clears the quarantine flag so macOS lets it run.
 - macOS only. Search's own extension support needs macOS 15.4 or later.
+
+## Development
+
+- Host: `cd host && swift build -c release && swift test`.
+- Extension without hardware: `node test/extension/run.mjs` runs `page.js`, `bridge.js` and `background.js` in node against a stand-in host.
+- Host against real devices: `node scripts/probe-host.mjs host/.build/release/webhid-for-search-host` lists devices; add `--open <id> --send <reportId> <hex> --wait <ms>` to talk to one.
+- Release zip: `scripts/release.sh <version>`.
+- How it fits together: [docs/DESIGN.md](docs/DESIGN.md).
