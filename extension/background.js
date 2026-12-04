@@ -126,6 +126,8 @@ const describe = ({ id, vendorId, productId, productName, collections }) => ({ i
 
 /** @type {Map<string, object>} device id -> DeviceInfo as the host reported it */
 const devices = new Map();
+/** @type {Map<string, object>} device id -> DeviceInfo of a device that left, so forget() can still find its grant */
+const departed = new Map();
 /** @type {Map<string, {frames: Set<object>, opening: Promise<unknown>}>} device id -> the host's open of it and the frames holding it */
 const openers = new Map();
 /** @type {Set<{port: chrome.runtime.Port, origin: string, opened: Set<string>, choosing: object|null}>} */
@@ -243,6 +245,7 @@ async function dropSessionGrants(isGone) {
 function detach(id) {
   const info = devices.get(id);
   devices.delete(id);
+  departed.set(id, info);
   openers.delete(id);
   for (const frame of frames) {
     frame.opened.delete(id);
@@ -384,8 +387,9 @@ const operations = {
   },
 
   async forget(frame, { device }) {
-    const info = await grantedDevice(frame, device);
-    const grant = (grants.get(frame.origin) ?? []).find((candidate) => grantCovers(candidate, info));
+    await loaded;
+    const info = devices.get(device) ?? departed.get(device);
+    const grant = info && (grants.get(frame.origin) ?? []).find((candidate) => grantCovers(candidate, info));
     if (grant) await revoke(frame.origin, grantKey(grant));
   },
 
