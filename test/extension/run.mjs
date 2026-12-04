@@ -12,6 +12,13 @@ const nextEvent = (target, type, timeout = 2000) => new Promise((resolve, reject
   const timer = setTimeout(() => reject(new Error(`no ${type}`)), timeout);
   target.addEventListener(type, (e) => { clearTimeout(timer); resolve(e); }, { once: true });
 });
+let askId = 1_000_000;
+const ask = (native, fields) => new Promise((resolve) => {
+  const id = askId++;
+  native.msgL.push((m) => m.id === id && resolve(m));
+  native.postMessage({ id, ...fields });
+});
+const hostOpened = async (worker) => (await ask(worker.natives.at(-1), { op: "__opened" })).devices;
 
 async function pick(frame, filters, label) {
   const pending = frame.navigator.hid.requestDevice({ filters });
@@ -233,7 +240,38 @@ await sleep(50);
 assert.ok((await hid.getDevices()).includes(crashing), "next call starts a fresh host, grant intact");
 assert.equal(worker.natives.length, 2);
 
-for (const f of [frame, second, other]) f.ports.forEach((p) => p.disconnect());
+const BOARD = "100016009";
+const grantKeyOf = async (name) => {
+  const [site] = await worker.popup({ type: "grants" });
+  return { origin: site.origin, key: site.devices.find((d) => d.name === name).key };
+};
+await ask(worker.natives.at(-1), { op: "__slow", ms: 150 });
+const revokedOpen = crashing.open();
+await sleep(50);
+await worker.popup({ type: "revoke", ...(await grantKeyOf("GoGo Board 7")) });
+assert.equal((await rejection(revokedOpen)).name, "NotFoundError", "a grant revoked during open() fails the open");
+assert.equal(crashing.opened, false);
+await sleep(50);
+assert.ok(!(await hostOpened(worker)).includes(BOARD), "the host closes the device nobody holds");
+log("revoking while open() waits for the host rejects the open and closes the device");
+
+await pick(frame, GOGO, "GoGo Board 7");
+const doomed = makeFrame(worker);
+const [doomedDevice] = await doomed.navigator.hid.getDevices();
+doomedDevice.open();
+await sleep(50);
+doomed.ports.forEach((p) => p.disconnect());
+await sleep(200);
+await ask(worker.natives.at(-1), { op: "__slow", ms: 0 });
+assert.ok(!(await hostOpened(worker)).includes(BOARD), "a frame gone during open() leaves the device closed");
+const reloaded = makeFrame(worker);
+const [reloadedDevice] = await reloaded.navigator.hid.getDevices();
+await reloadedDevice.open();
+await nextEvent(reloadedDevice, "inputreport");
+await reloadedDevice.close();
+log("a frame torn down during open() holds nothing; the next page opens and gets input");
+
+for (const f of [frame, second, other, reloaded]) f.ports.forEach((p) => p.disconnect());
 await sleep(200);
 const last = worker.natives.at(-1);
 assert.equal(last.exitCode, 0, "host exits cleanly once the last frame is gone");

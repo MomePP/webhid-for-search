@@ -72,7 +72,7 @@ async function revoke(origin, key) {
     for (const frame of frames) {
       if (frame.origin !== origin) continue;
       release(frame, info.id);
-      frame.port.postMessage({ event: "revoked", device: info.id });
+      post(frame, { event: "revoked", device: info.id });
     }
   }
 }
@@ -124,7 +124,7 @@ const describe = ({ id, vendorId, productId, productName, collections }) => ({ i
 
 /** @type {Map<string, object>} device id -> DeviceInfo as the host reported it */
 const devices = new Map();
-/** @type {Map<string, Set<object>>} device id -> frames that have it open */
+/** @type {Map<string, {frames: Set<object>, opening: Promise<unknown>}>} device id -> the host's open of it and the frames holding it */
 const openers = new Map();
 /** @type {Set<{port: chrome.runtime.Port, origin: string|null, opened: Set<string>, choosing: object|null}>} */
 const frames = new Set();
@@ -189,8 +189,8 @@ function onHostMessage(connection, message) {
       deviceRemoved(message.device);
       break;
     case "input":
-      for (const frame of openers.get(message.device) ?? []) {
-        frame.port.postMessage({ event: "input", device: message.device, reportId: message.reportId, data: message.data });
+      for (const frame of openers.get(message.device)?.frames ?? []) {
+        post(frame, { event: "input", device: message.device, reportId: message.reportId, data: message.data });
       }
       break;
   }
@@ -200,7 +200,7 @@ async function deviceAdded(info) {
   await loaded;
   devices.set(info.id, info);
   for (const frame of frames) {
-    if (frame.origin && isGranted(frame.origin, info)) frame.port.postMessage({ event: "connect", device: describe(info) });
+    if (frame.origin && isGranted(frame.origin, info)) post(frame, { event: "connect", device: describe(info) });
   }
   updateChoosers();
 }
@@ -228,7 +228,7 @@ function detach(id) {
   openers.delete(id);
   for (const frame of frames) {
     frame.opened.delete(id);
-    if (frame.origin && isGranted(frame.origin, info)) frame.port.postMessage({ event: "disconnect", device: id });
+    if (frame.origin && isGranted(frame.origin, info)) post(frame, { event: "disconnect", device: id });
   }
 }
 
@@ -236,7 +236,7 @@ function updateChoosers() {
   for (const frame of frames) {
     if (frame.choosing) {
       const candidates = [...devices.values()].filter((info) => matchesChoice(frame.choosing, info)).map(describe);
-      frame.port.postMessage({ event: "candidates", devices: candidates });
+      post(frame, { event: "candidates", devices: candidates });
     }
   }
 }
@@ -317,11 +317,21 @@ const operations = {
   async open(frame, { device }) {
     const info = await grantedDevice(frame, device);
     if (frame.opened.has(info.id)) return;
-    if (!openers.get(info.id)?.size) await hostCall({ op: "open", device: info.id });
-    let set = openers.get(info.id);
-    if (!set) openers.set(info.id, (set = new Set()));
-    set.add(frame);
+    let opener = openers.get(info.id);
+    if (!opener) openers.set(info.id, (opener = { frames: new Set(), opening: hostCall({ op: "open", device: info.id }) }));
+    opener.frames.add(frame);
     frame.opened.add(info.id);
+    try {
+      await opener.opening;
+    } catch (failure) {
+      await release(frame, info.id);
+      throw failure;
+    }
+    // While the host opened it, the frame may have gone, the device left, or the grant been revoked.
+    if (!frames.has(frame) || !devices.has(info.id) || !isGranted(frame.origin, info) || !frame.opened.has(info.id)) {
+      await release(frame, info.id);
+      throw new Failure("NotFoundError", "No such device.");
+    }
   },
 
   async close(frame, { device }) {
@@ -367,21 +377,28 @@ function openDevice(frame, id) {
 
 async function release(frame, id) {
   if (!frame.opened.delete(id)) return;
-  const holders = openers.get(id);
-  holders?.delete(frame);
-  if (holders?.size === 0) {
+  const opener = openers.get(id);
+  opener?.frames.delete(frame);
+  if (opener?.frames.size === 0) {
     openers.delete(id);
     if (host) await hostCall({ op: "close", device: id }).catch(() => {});
   }
+}
+
+// A port whose page has gone throws until its onDisconnect runs, and that frame is dropped then anyway.
+function post(frame, message) {
+  try {
+    frame.port.postMessage(message);
+  } catch {}
 }
 
 async function onFrameMessage(frame, message) {
   try {
     if (!Object.hasOwn(operations, message?.op)) throw new Failure("TypeError", "unknown operation");
     const value = await operations[message.op](frame, message);
-    frame.port.postMessage({ id: message.id, ok: true, value });
+    post(frame, { id: message.id, ok: true, value });
   } catch (failure) {
-    frame.port.postMessage({ id: message?.id, ok: false, error: { name: failure.name, message: failure.message } });
+    post(frame, { id: message?.id, ok: false, error: { name: failure.name, message: failure.message } });
   }
 }
 
