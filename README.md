@@ -20,7 +20,7 @@ Search runs on WebKit, which has no WebHID, so sites that talk to USB and Blueto
 
 3. Open a site that uses WebHID and connect a device from its own button. Search shows a list of matching devices; tick yours and press Connect.
 
-Without Homebrew: copy the `extension` folder from the release zip to `~/Library/Application Support/WebHID for Search/extension`, put `webhid-for-search-host` somewhere permanent, and run `webhid-for-search-host --register` once. It tells Search's native messaging where the host is and which extension may use it; `webhid-for-search-host --unregister` undoes that. Then load the folder as in step 2. If you move the host, run `--register` again.
+Without Homebrew: copy the `extension` folder from the release zip to `~/Library/Application Support/WebHID for Search/extension`, put `webhid-for-search-host` somewhere permanent, and run `webhid-for-search-host --register` once. It writes a manifest to `~/Library/Application Support/Chromium/NativeMessagingHosts` (Search reads that folder; Homebrew's cask sandbox cannot create `Google/Chrome`, and this leaves Chrome's own folder untouched) that tells Search's native messaging where the host is and which extension may use it; `webhid-for-search-host --unregister` removes it and any folders it created. Then load the folder as in step 2. If you move the host, run `--register` again.
 
 The toolbar button lists every site you have given access to and lets you take it back with Remove.
 

@@ -35,7 +35,7 @@ import Testing
         let expected = Registration.extensionID(forRealPath: real)
         #expect(done.extensionID == expected)
         #expect(done.extensionID != Registration.extensionID(forRealPath: link))
-        #expect(done.manifestPath == home + "/Library/Application Support/Google/Chrome/NativeMessagingHosts/dev.momepp.webhid_for_search.json")
+        #expect(done.manifestPath == home + "/Library/Application Support/Chromium/NativeMessagingHosts/dev.momepp.webhid_for_search.json")
         let json = try #require(
             JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: done.manifestPath))) as? [String: Any])
         #expect(json["allowed_origins"] as? [String] == ["chrome-extension://\(expected)/"])
@@ -61,6 +61,31 @@ import Testing
         #expect(try Registration.unregister(home: sandbox))
         #expect(!FileManager.default.fileExists(atPath: Registration.manifestPath(home: sandbox)))
         #expect(try !Registration.unregister(home: sandbox))
+    }
+
+    @Test func unregisterRemovesTheFoldersItCreated() throws {
+        let sandbox = try makeSandbox()
+        defer { try? FileManager.default.removeItem(atPath: sandbox) }
+        try FileManager.default.createDirectory(
+            atPath: Registration.extensionFolder(home: sandbox), withIntermediateDirectories: true)
+        try Registration.register(home: sandbox, hostPath: "/x")
+
+        try Registration.unregister(home: sandbox)
+        #expect(!FileManager.default.fileExists(atPath: sandbox + "/Library/Application Support/Chromium"))
+    }
+
+    @Test func unregisterKeepsChromiumWhenItHoldsAnotherEntry() throws {
+        let sandbox = try makeSandbox()
+        defer { try? FileManager.default.removeItem(atPath: sandbox) }
+        let fm = FileManager.default
+        try fm.createDirectory(atPath: Registration.extensionFolder(home: sandbox), withIntermediateDirectories: true)
+        try Registration.register(home: sandbox, hostPath: "/x")
+        let chromium = sandbox + "/Library/Application Support/Chromium"
+        try fm.createDirectory(atPath: chromium + "/Crashpad", withIntermediateDirectories: true)
+
+        try Registration.unregister(home: sandbox)
+        #expect(!fm.fileExists(atPath: chromium + "/NativeMessagingHosts"))
+        #expect(fm.fileExists(atPath: chromium + "/Crashpad"))
     }
 
     @Test func invocationPathKeepsSymlinksAndMakesRelativePathsAbsolute() {
